@@ -163,6 +163,11 @@ body.adding #map{outline:3px solid var(--acc);outline-offset:-3px}
   <div class="row"><button id="sumX" class="pri">Cerrar</button></div>
 </div>
 
+<script>
+window.addEventListener('error', e => { const el = document.getElementById('status'); if (el) el.textContent = 'Error: ' + (e.message || 'desconocido') + (e.lineno ? ' (línea ' + e.lineno + ')' : ''); });
+window.addEventListener('unhandledrejection', e => { const el = document.getElementById('status'); if (el && e.reason && e.reason.message) el.textContent = 'Error: ' + e.reason.message; });
+</script>
+<script src="capacitor.js"></script>
 <script src="leaflet.js"></script>
 <script id="core">
 // ================= NÚCLEO (sin dependencias, se puede probar aparte) =================
@@ -435,9 +440,15 @@ function walk(G, sn, maxLen) {
 {
 const $ = id => document.getElementById(id);
 const st = t => { $('status').textContent = t; };
-const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
-const BG = NATIVE ? Capacitor.registerPlugin('BackgroundGeolocation') : null;
-const TTS = NATIVE ? Capacitor.registerPlugin('TextToSpeech') : null;
+const plugin = name => {
+  try { if (Capacitor.registerPlugin) return Capacitor.registerPlugin(name); } catch (e) {}
+  return (Capacitor.Plugins && Capacitor.Plugins[name]) || null;
+};
+let NATIVE = false;
+try { NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); } catch (e) {}
+const BG = NATIVE ? plugin('BackgroundGeolocation') : null;
+const TTS = NATIVE ? plugin('TextToSpeech') : null;
+if (NATIVE && (!BG || !TTS)) setTimeout(() => st('Aviso: faltan piezas nativas (GPS o voz). Se usará lo del navegador.'), 0);
 
 // ---------- Datos guardados ----------
 const cfg = { rate: 1.2, lead: 5, sim: 60, mute: false, scale: 1, order: 'dir-num', invert: false, beep: false };
@@ -587,7 +598,7 @@ function gpsHelp(code) {
   else if (code === 3) { t = 'El GPS tarda demasiado'; b = '<p>Sin señal todavía. Sal al exterior o espera un poco y pulsa «Reintentar».</p>'; }
   else b = '<p>Este navegador no tiene GPS. Usa Chrome o instala el APK.</p>';
   $('helpT').textContent = t; $('helpB').innerHTML = b;
-  $('helpSet').hidden = !NATIVE; $('help').hidden = false;
+  $('helpSet').hidden = !(NATIVE && BG); $('help').hidden = false;
 }
 $('helpX').onclick = () => { $('help').hidden = true; };
 $('helpSet').onclick = () => { if (BG) BG.openSettings(); };
@@ -595,7 +606,7 @@ $('helpRetry').onclick = () => { $('help').hidden = true; if (drive) { stopWatch
 
 // Posición puntual (botón «Mi ubicación»)
 function onePosition(cb) {
-  if (NATIVE) {
+  if (NATIVE && BG) {
     let id = null;
     BG.addWatcher({ requestPermissions: true, stale: true }, (loc, err) => {
       if (id != null) BG.removeWatcher({ id });
@@ -753,7 +764,7 @@ $('beep').checked = cfg.beep; $('beep').onchange = () => { cfg.beep = $('beep').
 // ---------- Voz ----------
 let voice = null, actx = null;
 const pickVoice = () => { const vs = speechSynthesis.getVoices(); voice = vs.find(v => v.lang === 'es-ES') || vs.find(v => (v.lang || '').startsWith('es')) || null; };
-if (!NATIVE && 'speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+if (!(NATIVE && TTS) && 'speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 function beep() {
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
@@ -766,7 +777,7 @@ function speak(t, noBeep) {
   $('last').textContent = '« ' + t + ' »';
   if (cfg.mute) return;
   const go = () => {
-    if (NATIVE) { TTS.speak({ text: t, lang: 'es-ES', rate: cfg.rate, volume: 1, category: 'playback' }).catch(() => {}); return; }
+    if (NATIVE && TTS) { TTS.speak({ text: t, lang: 'es-ES', rate: cfg.rate, volume: 1, category: 'playback' }).catch(() => {}); return; }
     if (!('speechSynthesis' in window)) return;
     if (speechSynthesis.pending) speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(t); u.lang = 'es-ES'; if (voice) u.voice = voice; u.rate = cfg.rate;
@@ -774,7 +785,7 @@ function speak(t, noBeep) {
   };
   if (cfg.beep && !noBeep) { beep(); setTimeout(go, 140); } else go();
 }
-const shutUp = () => { try { NATIVE ? TTS.stop() : speechSynthesis.cancel(); } catch (e) {} };
+const shutUp = () => { try { NATIVE && TTS ? TTS.stop() : speechSynthesis.cancel(); } catch (e) {} };
 const setMuteBtn = () => { $('mute').textContent = cfg.mute ? 'Activar voz' : 'Silenciar'; };
 $('mute').onclick = () => { cfg.mute = !cfg.mute; saveCfg(); setMuteBtn(); if (cfg.mute) shutUp(); };
 setMuteBtn();
@@ -806,7 +817,7 @@ function start(mode) {
   tick();
 }
 function startWatch() {
-  if (NATIVE) {
+  if (NATIVE && BG) {
     BG.addWatcher({ backgroundMessage: 'Tramo está leyendo la carretera. Toca para volver.', backgroundTitle: 'Tramo · notas activas', requestPermissions: true, stale: false, distanceFilter: 0 },
       (loc, err) => {
         if (!drive) return;
@@ -828,7 +839,7 @@ function startWatch() {
 function stopWatch() {
   if (!drive) return;
   if (drive.watch != null) { navigator.geolocation.clearWatch(drive.watch); drive.watch = null; }
-  if (drive.nid != null) { BG.removeWatcher({ id: drive.nid }); drive.nid = null; }
+  if (drive.nid != null && BG) { BG.removeWatcher({ id: drive.nid }); drive.nid = null; }
 }
 
 // Velocidad, rumbo, grabación y estadísticas
@@ -1010,7 +1021,7 @@ let installEv = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('inst').hidden = false; });
 $('inst').onclick = async () => { if (!installEv) return; installEv.prompt(); try { await installEv.userChoice; } catch (e) {} installEv = null; $('inst').hidden = true; };
 window.addEventListener('appinstalled', () => { $('inst').hidden = true; });
-if (!NATIVE && !window.isSecureContext) st('Aviso: abierta como archivo, el GPS no funcionará. Ábrela desde su dirección https o instala el APK.');
+if (!(NATIVE && BG) && !window.isSecureContext) st('Aviso: abierta como archivo, el GPS no funcionará. Ábrela desde su dirección https o instala el APK.');
 }
 </script>
 </body>

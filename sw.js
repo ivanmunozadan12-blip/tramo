@@ -1,7 +1,7 @@
 // Tramo: guarda la app y los trozos de mapa vistos para poder abrirla sin cobertura
-const APP = 'tramo-app-v3', TILES = 'tramo-tiles-v1', MAX_TILES = 3000;
+const APP = 'tramo-app-v4', TILES = 'tramo-tiles-v1', MAX_TILES = 3000;
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png',
-  './leaflet.css', './leaflet.js'];
+  './leaflet.css', './leaflet.js', './capacitor.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

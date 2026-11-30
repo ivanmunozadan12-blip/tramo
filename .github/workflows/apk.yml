@@ -24,7 +24,7 @@ jobs:
       - name: Preparar la web
         run: |
           mkdir -p www
-          cp index.html sw.js manifest.webmanifest icon-*.png leaflet.js leaflet.css www/
+          cp index.html sw.js manifest.webmanifest icon-*.png leaflet.js leaflet.css capacitor.js www/
       - name: Crear proyecto Android
         run: |
           npx cap add android
