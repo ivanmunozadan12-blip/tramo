@@ -44,26 +44,52 @@ details p{font-size:14px;color:var(--mute);margin:6px 0}
 .cn{border-radius:6px;font:800 14px/22px 'Barlow Condensed',sans-serif;text-align:center;color:#111;border:1px solid #111}
 .cn.L{background:var(--l)}.cn.R{background:var(--r)}.cn.N{background:var(--n)}.cn.ed{outline:2px solid #fff}
 .me{background:#fff;border:4px solid var(--acc);border-radius:50%}
-#board,#drivebar{display:none}
-body.driving #board,body.driving #drivebar{display:flex}
-body.driving #sf,body.driving #res,body.driving #planbar,body.driving #opts,body.driving #status{display:none}
-body.driving #map{flex:0 0 24vh}
+
+:root{--pur:#8b5cf6;--hud:#151617f2}
+#hud{display:none}
+body.driving #hud{display:block}
+body.driving header,body.driving #sf,body.driving #res,body.driving #planbar,body.driving #opts,body.driving #status{display:none}
+body.driving #map{position:fixed;inset:0;z-index:0}
 body.adding #map{outline:3px solid var(--acc);outline-offset:-3px}
-#board{flex:1;flex-direction:column;padding:10px 12px;gap:8px}
-.n{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:0 14px;border-radius:14px;background:var(--panel);padding:6px 16px;font-family:'Barlow Condensed',Barlow,sans-serif}
-.n .d{grid-column:1/-1;color:var(--mute);font-weight:600}
-.n .ar,.n .t{font-weight:800;line-height:1}
-.n .m{font-weight:600;text-transform:uppercase}
-.n.L .ar,.n.L .t{color:var(--l)}.n.R .ar,.n.R .t{color:var(--r)}.n.N .ar,.n.N .t{color:var(--n)}
-.e0{flex:1.6;border:2px solid var(--line)}
-.e0 .t{font-size:clamp(80px,22vw,150px)}.e0 .ar{font-size:54px}.e0 .m{font-size:28px}.e0 .d{font-size:26px}
-.e1 .t{font-size:56px}.e1 .ar{font-size:30px}.e1 .m{font-size:21px}.e1 .d{font-size:18px}
-.n:empty{visibility:hidden}
-.e2{opacity:.7}.e2 .t{font-size:38px}.e2 .ar{font-size:22px}.e2 .m{font-size:17px}.e2 .d{font-size:16px}
-.meta{display:flex;justify-content:space-between;color:var(--mute);font-size:15px;gap:8px}
-#spd{font:800 26px 'Barlow Condensed',sans-serif;color:var(--ink)}
-#rec{color:#ff5252;font-weight:600}
-#last{color:var(--mute);font-size:14px;min-height:20px}
+#hud>*{position:fixed;z-index:1000}
+#card{top:calc(env(safe-area-inset-top) + 12px);left:12px;right:12px;display:flex;gap:16px;align-items:center;background:var(--hud);border-radius:24px;padding:12px 14px 12px 12px;box-shadow:0 10px 30px #0007;color:#fff}
+#nbox{flex:none;width:104px;height:104px;border-radius:18px;background:#000;border:4px solid var(--l);display:grid;place-items:center}
+#nbox.R{border-color:var(--r)}#nbox.N{border-color:var(--n)}#nbox.X{border-color:#444}
+#nbox svg{width:92px;height:92px}
+#ninfo{flex:1}
+#ndist{font:800 60px/1 'Barlow Condensed',Barlow,sans-serif;white-space:nowrap}
+#ndist small{font-size:28px;color:#b9b9b9;margin-left:6px}
+#ntxt{font:700 23px/1.15 Barlow,sans-serif;margin-top:4px}
+#nnext{font-size:15px;color:#a7a7a7;margin-top:4px}
+#nnext:empty{display:none}
+#last{top:calc(env(safe-area-inset-top) + 146px);left:64px;right:88px;text-align:center;color:#e8e8e8;font-size:14px;background:#151617d9;border-radius:12px;padding:4px 10px}
+#last:empty{display:none}
+#pbar{left:14px;top:calc(env(safe-area-inset-top) + 146px);bottom:calc(env(safe-area-inset-bottom) + 196px);width:36px;border-radius:18px;background:var(--hud);box-shadow:0 6px 18px #0006}
+#pbar::before{content:'';position:absolute;left:16px;top:16px;bottom:16px;width:4px;border-radius:2px;background:#3a3a3a}
+#pfill{position:absolute;left:16px;bottom:16px;width:4px;border-radius:2px;background:var(--pur);height:0}
+#pdot{position:absolute;left:5px;bottom:5px;width:26px;height:26px;border-radius:50%;background:var(--pur);border:3px solid #ffffff40}
+#ctrls{right:14px;top:calc(env(safe-area-inset-top) + 146px);display:flex;flex-direction:column;gap:14px;align-items:center}
+#ctrls>button,.zg{background:var(--hud);color:#fff;border:0;width:64px;min-height:64px;border-radius:22px;font-size:32px;box-shadow:0 6px 18px #0006;padding:0}
+#cmp{border-radius:50% !important}
+#cmpN{display:inline-block;color:#ff5a5a;font:800 26px 'Barlow Condensed',sans-serif;font-style:italic;transition:transform .25s}
+.zg{display:flex;flex-direction:column;overflow:hidden}
+.zg button{background:transparent;border:0;border-radius:0;color:#fff;font-size:34px;min-height:70px;padding:0}
+.zg button+button{border-top:1px solid #333}
+#mute{left:60px;bottom:calc(env(safe-area-inset-bottom) + 196px);width:54px;min-height:54px;border-radius:16px;background:var(--hud);border:0;padding:0;display:grid;place-items:center}
+#mute svg{width:26px;height:26px}
+#rec{left:122px;bottom:calc(env(safe-area-inset-bottom) + 210px);color:#ff5a5a;font-size:13px;font-weight:600;background:var(--hud);border-radius:10px;padding:3px 8px}
+#rec:empty{display:none}
+#stop{right:14px;bottom:calc(env(safe-area-inset-bottom) + 188px);width:80px;min-height:80px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#e07070,#9e3434);box-shadow:0 10px 24px #0008;display:grid;place-items:center;padding:0}
+#stop i{width:28px;height:28px;border-radius:6px;background:#fff}
+#stats{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr);background:var(--hud);border-radius:24px;padding:14px 4px;color:#fff;text-align:center;box-shadow:0 10px 30px #0007}
+#stats>div+div{border-left:1px solid #333}
+#stats span{display:block;font:700 13px Barlow,sans-serif;letter-spacing:.12em;color:#9c9c9c}
+#stats b{display:block;font:800 42px/1.1 'Barlow Condensed',Barlow,sans-serif;white-space:nowrap}
+#stats i{display:block;font-style:normal;color:#a9a9a9;font-size:15px}
+#spd{color:var(--pur)}
+#stime{font-size:clamp(28px,9vw,42px);line-height:46px;font-variant-numeric:tabular-nums}
+.car{transition:transform .2s linear}.car svg{display:block;filter:drop-shadow(0 3px 4px #0008)}
+.leaflet-container{background:#e9e9e9}body.night .leaflet-container{background:#1b1b1d}
 .sheet{position:fixed;inset:auto 0 0 0;z-index:2000;background:var(--panel);border-top:2px solid var(--acc);border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto;box-shadow:0 -10px 40px #000a}
 .sheet[hidden]{display:none}
 .sheet h2{font:800 24px 'Barlow Condensed',sans-serif;margin:0 0 8px}
@@ -87,12 +113,26 @@ body.adding #map{outline:3px solid var(--acc);outline-offset:-3px}
 <form id="sf"><input id="q" placeholder="Buscar lugar (o toca el mapa)" autocomplete="off"><button>Buscar</button></form>
 <div id="res"></div>
 
-<section id="board">
-  <div id="n0" class="n e0"></div>
-  <div id="n1" class="n e1"></div>
-  <div id="n2" class="n e2"></div>
-  <div class="meta"><span id="spd">0 km/h</span><span id="rec"></span><span id="prog"></span></div>
+<section id="hud">
+  <div id="card">
+    <div id="nbox" class="X"></div>
+    <div id="ninfo"><div id="ndist">—</div><div id="ntxt">Esperando GPS…</div><div id="nnext"></div></div>
+  </div>
   <div id="last"></div>
+  <div id="pbar"><div id="pfill"></div><div id="pdot"></div></div>
+  <div id="ctrls">
+    <button id="cmp" type="button" aria-label="Girar el mapa con el rumbo o con el norte arriba"><span id="cmpN">N</span></button>
+    <div class="zg"><button id="zin" type="button" aria-label="Acercar">+</button><button id="zout" type="button" aria-label="Alejar">−</button></div>
+    <button id="night" type="button" aria-label="Modo noche">☾</button>
+  </div>
+  <button id="mute" type="button" aria-label="Silenciar"></button>
+  <span id="rec"></span>
+  <button id="stop" type="button" aria-label="Terminar"><i></i></button>
+  <div id="stats">
+    <div><span>DISTANCIA</span><b id="sdist">0.0</b><i>km</i></div>
+    <div><span>TIEMPO</span><b id="stime">00:00.0</b><i>&nbsp;</i></div>
+    <div><span>VELOCIDAD</span><b id="spd">0</b><i>km/h</i></div>
+  </div>
 </section>
 
 <div id="map"></div>
@@ -136,7 +176,6 @@ body.adding #map{outline:3px solid var(--acc);outline-offset:-3px}
   <p>Las rasantes salen de un mapa de alturas con resolución de unos 90 m: detecta las grandes, no los baches pequeños. Las notas son automáticas y pueden fallar. Úsalas como ayuda, respeta los límites y no toques el móvil conduciendo.</p>
 </details>
 
-<div class="bar" id="drivebar"><button id="mute">Silenciar</button><button id="stop" class="pri">Terminar</button></div>
 
 <!-- Editor de notas -->
 <div class="sheet" id="ed" hidden>
@@ -169,6 +208,7 @@ window.addEventListener('unhandledrejection', e => { const el = document.getElem
 </script>
 <script src="capacitor.js"></script>
 <script src="leaflet.js"></script>
+<script src="leaflet-rotate.js"></script>
 <script id="core">
 // ================= NÚCLEO (sin dependencias, se puede probar aparte) =================
 const STEP = 5, HALF = 3, KTHR = 1 / 350;
@@ -475,10 +515,14 @@ const idb = (() => {
 })();
 
 // ---------- Mapa ----------
-const map = L.map('map', { zoomControl: false }).setView([40.29, -3.8], 11);
-const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
-let tileErr = 0;
-tiles.on('tileerror', () => { if (++tileErr === 6 && navigator.onLine) tiles.setUrl('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'); });
+const map = L.map('map', { zoomControl: false, rotate: true, rotateControl: false, touchRotate: false, bearing: 0 }).setView([40.29, -3.8], 11);
+const TILE = n => 'https://{s}.basemaps.cartocdn.com/' + (n ? 'dark_all' : 'light_all') + '/{z}/{x}/{y}{r}.png';
+const tiles = L.tileLayer(TILE(false), { maxZoom: 20, subdomains: 'abcd', attribution: '© OpenStreetMap · © CARTO' }).addTo(map);
+let tileErr = 0, tileOsm = false;
+tiles.on('tileerror', () => { if (++tileErr === 8 && navigator.onLine) { tileOsm = true; tiles.setUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png'); } });
+let night = cfg.night != null ? cfg.night : (h => h < 8 || h >= 20)(new Date().getHours());
+function setNight(n) { night = n; document.body.classList.toggle('night', n); if (!tileOsm) tiles.setUrl(TILE(n)); }
+setNight(night);
 const wpLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map);
 let wps = [], coords = null, A = null, ex = {}, notes = [], meMarker = null, addMode = false;
 const opt = () => ({ order: cfg.order, invert: cfg.invert });
@@ -540,7 +584,7 @@ function recompute(fit) { if (!A) return; notes = buildNotes(A, ex, edits); draw
 function drawRoute(fit) {
   routeLayer.clearLayers();
   if (!A) return;
-  const line = L.polyline(coords, { color: '#ffb000', weight: 5 }).addTo(routeLayer);
+  const line = L.polyline(coords, { color: '#8b5cf6', weight: 9, opacity: 0.95, lineJoin: 'round' }).addTo(routeLayer);
   notes.forEach(n => {
     const m = L.marker(n.ll, { icon: L.divIcon({ className: 'cn ' + kindClass(n) + (n.edited ? ' ed' : ''), html: shortNote(n, opt()).core, iconSize: [22, 22] }) }).addTo(routeLayer);
     m.on('click', () => { if (!drive) openEditor(n); });
@@ -786,7 +830,8 @@ function speak(t, noBeep) {
   if (cfg.beep && !noBeep) { beep(); setTimeout(go, 140); } else go();
 }
 const shutUp = () => { try { NATIVE && TTS ? TTS.stop() : speechSynthesis.cancel(); } catch (e) {} };
-const setMuteBtn = () => { $('mute').textContent = cfg.mute ? 'Activar voz' : 'Silenciar'; };
+const SPK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/>';
+const setMuteBtn = () => { $('mute').innerHTML = SPK + (cfg.mute ? '<path d="M17 9l5 6M22 9l-5 6"/></svg>' : '<path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/></svg>'); $('mute').setAttribute('aria-label', cfg.mute ? 'Activar voz' : 'Silenciar'); };
 $('mute').onclick = () => { cfg.mute = !cfg.mute; saveCfg(); setMuteBtn(); if (cfg.mute) shutUp(); };
 setMuteBtn();
 
@@ -805,13 +850,15 @@ function start(mode) {
   if (mode === 'follow') { A = null; coords = null; ex = {}; notes = []; routeLayer.clearLayers(); drive.note = 'Esperando GPS…'; }
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {}
   wake(); speak(mode === 'sim' ? 'Simulación. Vamos' : 'Vamos', true);
+  drive.ticker = setInterval(clock, 100); clock();
+  map.setZoom(cfg.dzoom || 17, { animate: false });
   if (mode === 'sim') {
     drive.s = 0; drive.off = false; let last = performance.now();
     drive.timer = setInterval(() => {
       const t = performance.now(), dt = (t - last) / 1000; last = t;
       drive.v = cfg.sim / 3.6; drive.s = Math.min(A.len, drive.s + drive.v * dt);
       drive.dist = drive.s; drive.maxV = drive.v; drive.movT += dt;
-      drive.pos = pointAt(A, drive.s); tick();
+      drive.pos = pointAt(A, drive.s); drive.head = headingAt(A, drive.s); tick();
     }, 200);
   } else startWatch();
   tick();
@@ -960,36 +1007,92 @@ function tick() {
   }
   render();
 }
+// Icono de la nota (dibujo propio)
+function noteIcon(n) {
+  if (!n) return '';
+  const col = n.dir === 'L' ? '#4fc3f7' : n.dir === 'R' ? '#ff8a50' : '#ffd54f', sg = n.dir === 'L' ? -1 : 1;
+  const st = 'fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"';
+  const head = (x, y, a) => { const dx = Math.sin(a), dy = -Math.cos(a), px = -dy, py = dx;
+    return '<path d="M' + (x + dx * 9) + ',' + (y + dy * 9) + 'L' + (x - dx * 13 + px * 15) + ',' + (y - dy * 13 + py * 15) + 'L' + (x - dx * 13 - px * 15) + ',' + (y - dy * 13 - py * 15) + 'Z" fill="#fff"/>'; };
+  const txt = (t, x, y, sz) => '<text x="' + x + '" y="' + y + '" fill="' + col + '" font-family="Barlow Condensed,Barlow,sans-serif" font-weight="800" font-size="' + sz + '" text-anchor="middle">' + t + '</text>';
+  let body = '';
+  if (n.kind === 'corner' && n.hair) {
+    const x0 = 50 - sg * 17, x1 = 50 + sg * 17;
+    body = '<path d="M' + x0 + ',92V42A17,17 0 0 ' + (sg > 0 ? 1 : 0) + ' ' + x1 + ',42V58" ' + st + '/>' + head(x1, 66, Math.PI);
+  } else if (n.kind === 'corner') {
+    const g = cfg.invert ? 7 - n.g : n.g, th = (n.sq ? 90 : [0, 125, 105, 85, 64, 45, 28][n.g]) * Math.PI / 180, r = n.sq ? 7 : n.g <= 2 ? 16 : 24;
+    const ex = 50 + sg * r * (1 - Math.cos(th)), ey = 60 - r * Math.sin(th), a = sg * th, ex2 = ex + Math.sin(a) * 12, ey2 = ey - Math.cos(a) * 12;
+    body = '<path d="M50,94V60A' + r + ',' + r + ' 0 0 ' + (sg > 0 ? 1 : 0) + ' ' + ex.toFixed(1) + ',' + ey.toFixed(1) + 'L' + ex2.toFixed(1) + ',' + ey2.toFixed(1) + '" ' + st + '/>' + head(ex2 + Math.sin(a) * 6, ey2 - Math.cos(a) * 6, a);
+    if (!n.sq) body += txt(g, sg > 0 ? 22 : 78, 34, 36);
+  } else if (n.kind === 'rb') {
+    body = '<circle cx="50" cy="44" r="20" ' + st + '/><path d="M50,94V66" ' + st + '/>' + txt(n.exit, 50, 56, 34);
+  } else if (n.kind === 'turn') {
+    body = '<path d="M50,94V40M' + (50 - sg * 34) + ',40H' + (50 + sg * 26) + '" ' + st + '/>' + head(50 + sg * 34, 40, sg * Math.PI / 2);
+  } else if (n.kind === 'crest') {
+    body = '<path d="M10,78Q50,8 90,78" ' + st + '/><path d="M10,78H90" stroke="#555" stroke-width="5"/>';
+  } else {
+    body = '<path d="M50,14L90,84H10Z" fill="none" stroke="' + col + '" stroke-width="8" stroke-linejoin="round"/>' + '<path d="M50,38V60" ' + st + '/><circle cx="50" cy="73" r="5" fill="#fff"/>';
+  }
+  return '<svg viewBox="0 0 100 100" aria-hidden="true">' + body + '</svg>';
+}
+const capital = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+const CAR = '<svg width="34" height="58" viewBox="0 0 34 58"><rect x="3" y="2" width="28" height="54" rx="11" fill="#ffc21a" stroke="#1a1a1a" stroke-width="2"/><path d="M7 17q10-6 20 0l-2 9H9z" fill="#1d2228"/><path d="M9 40h16l2 7q-10 4-20 0z" fill="#1d2228"/><rect x="9" y="27" width="16" height="11" rx="3" fill="#e5ac0c"/><rect x="6" y="3" width="6" height="3" rx="1.5" fill="#fff7c2"/><rect x="22" y="3" width="6" height="3" rx="1.5" fill="#fff7c2"/><rect x="6" y="52" width="6" height="3" rx="1.5" fill="#d93a3a"/><rect x="22" y="52" width="6" height="3" rx="1.5" fill="#d93a3a"/></svg>';
+let headingUp = cfg.headingUp !== false;
+function clock() {
+  if (!drive) return;
+  const t = (Date.now() - drive.t0) / 1000, h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = t % 60;
+  $('stime').textContent = (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + sec.toFixed(1).padStart(4, '0');
+}
 function render() {
   const s = drive.s, has = A && s != null;
-  const up = has ? notes.filter(n => n.s1 > s).slice(0, 3) : [];
-  [0, 1, 2].forEach(k => {
-    const el = $('n' + k), n = up[k];
-    if (!n) { el.className = 'n e' + k; el.innerHTML = k === 0 ? '<span class="d">' + (has ? 'sin notas a la vista' : 'esperando posición') + '</span><span class="t">—</span>' : ''; return; }
-    const sn = shortNote(n, opt()), gw = k ? distWord(up[k - 1].gap) : '';
-    const dist = k === 0 ? (n.s0 <= s ? 'ahora' : 'en ' + Math.round((n.s0 - s) / 10) * 10 + ' m') : (gw === 'y' ? 'y' : 'a ' + gw + ' m');
-    el.className = 'n e' + k + ' ' + kindClass(n);
-    el.innerHTML = '<span class="d">' + dist + '</span><span class="ar">' + sn.ar + '</span><span class="t">' + sn.core + '</span><span class="m">' + sn.mods + '</span>';
-  });
-  $('spd').textContent = Math.round(drive.v * 3.6) + ' km/h';
-  let p;
-  if (drive.note) p = drive.note;
-  else if (drive.off) p = 'Fuera de ruta';
-  else if (!has) p = 'Esperando GPS…';
-  else if (drive.mode === 'follow') p = 'Siguiendo ' + (drive.road || 'la carretera');
-  else p = (s / 1000).toFixed(2) + ' / ' + (A.len / 1000).toFixed(1) + ' km';
-  $('prog').textContent = p;
+  const up = has ? notes.filter(n => n.s1 > s).slice(0, 2) : [], n = up[0];
+  const box = $('nbox');
+  if (n) {
+    box.className = kindClass(n); box.innerHTML = noteIcon(n);
+    $('ndist').innerHTML = n.s0 <= s ? 'Ahora' : Math.round((n.s0 - s) / 10) * 10 + '<small>m</small>';
+    $('ntxt').textContent = capital(label(n, opt()));
+    const nx = up[1], gw = nx ? distWord(n.gap) : '';
+    $('nnext').textContent = nx ? 'Luego: ' + label(nx, opt()) + (gw === 'y' ? ' (seguida)' : ' a ' + gw + ' m') : '';
+  } else {
+    box.className = 'X'; box.innerHTML = '';
+    $('ndist').textContent = '—';
+    $('ntxt').textContent = drive.note || (drive.off ? 'Fuera de ruta' : !has ? 'Esperando GPS…' : 'Sin curvas a la vista');
+    $('nnext').textContent = drive.mode === 'follow' && drive.road ? 'Siguiendo ' + drive.road : '';
+  }
+  if (n && (drive.note || drive.off)) $('nnext').textContent = drive.note || 'Fuera de ruta';
+  $('spd').textContent = Math.round(drive.v * 3.6);
+  $('sdist').textContent = (drive.dist / 1000).toFixed(1);
+  // barra: progreso de la ruta, o cercanía de la próxima nota en «Sigue la carretera»
+  let f = 0;
+  if (has && drive.mode !== 'follow') f = Math.min(1, s / A.len);
+  else if (n) f = 1 - Math.min(1, Math.max(0, n.s0 - s) / 400);
+  $('pfill').style.height = 'calc((100% - 32px) * ' + f.toFixed(3) + ')';
+  $('pdot').style.bottom = 'calc(5px + (100% - 36px) * ' + f.toFixed(3) + ')';
   if (drive.pos) {
-    if (!meMarker) meMarker = L.marker(drive.pos, { icon: L.divIcon({ className: 'me', iconSize: [18, 18] }) }).addTo(map);
+    const hdg = drive.head != null ? 90 - drive.head * 180 / Math.PI : 0;
+    if (!meMarker) meMarker = L.marker(drive.pos, { icon: L.divIcon({ className: '', html: '<div class="car">' + CAR + '</div>', iconSize: [34, 58], iconAnchor: [17, 29] }), zIndexOffset: 1000, interactive: false }).addTo(map);
     else meMarker.setLatLng(drive.pos);
-    map.setView(drive.pos, 16, { animate: false });
+    const car = meMarker.getElement() && meMarker.getElement().querySelector('.car');
+    try { map.setBearing(headingUp ? -hdg : 0); } catch (e) {}
+    if (car) car.style.transform = 'rotate(' + (headingUp ? 0 : hdg) + 'deg)';
+    $('cmpN').style.transform = 'rotate(' + (headingUp ? -hdg : 0) + 'deg)';
+    // centrar un poco por delante del coche para ver más carretera
+    const z = map.getZoom(), mpp = 156543.03 * Math.cos(drive.pos[0] * Math.PI / 180) / Math.pow(2, z), sz = map.getSize(), ahead = (headingUp ? sz.y * 0.2 : Math.min(sz.x, sz.y) * 0.12) * mpp;
+    const rad = hdg * Math.PI / 180, kx = Math.cos(drive.pos[0] * Math.PI / 180) * 111320;
+    map.setView([drive.pos[0] + Math.cos(rad) * ahead / 110540, drive.pos[1] + Math.sin(rad) * ahead / kx], z, { animate: false });
   }
 }
+$('cmp').onclick = () => { headingUp = !headingUp; cfg.headingUp = headingUp; saveCfg(); if (drive) render(); };
+$('zin').onclick = () => { cfg.dzoom = Math.min(19, (cfg.dzoom || 17) + 1); saveCfg(); map.setZoom(cfg.dzoom, { animate: false }); if (drive) render(); };
+$('zout').onclick = () => { cfg.dzoom = Math.max(12, (cfg.dzoom || 17) - 1); saveCfg(); map.setZoom(cfg.dzoom, { animate: false }); if (drive) render(); };
+$('night').onclick = () => { cfg.night = !night; saveCfg(); setNight(cfg.night); };
 async function stop() {
   if (!drive) return;
   const d = drive;
   if (d.timer) clearInterval(d.timer);
+  if (d.ticker) clearInterval(d.ticker);
   stopWatch(); drive = null; shutUp();
+  try { map.setBearing(0); } catch (e) {}
   if (wl) { wl.release().catch(() => {}); wl = null; }
   if (meMarker) { map.removeLayer(meMarker); meMarker = null; }
   $('rec').textContent = '';
