@@ -77,7 +77,7 @@ body.adding #map{outline:3px solid var(--acc);outline-offset:-3px}
 .zg button+button{border-top:1px solid #333}
 #mute{left:60px;bottom:calc(env(safe-area-inset-bottom) + 196px);width:54px;min-height:54px;border-radius:16px;background:var(--hud);border:0;padding:0;display:grid;place-items:center}
 #mute svg{width:26px;height:26px}
-#rec{left:122px;bottom:calc(env(safe-area-inset-bottom) + 210px);color:#ff5a5a;font-size:13px;font-weight:600;background:var(--hud);border-radius:10px;padding:3px 8px}
+#rec{top:calc(env(safe-area-inset-top) + 22px);right:26px;color:#ff5a5a;font-size:12px;font-weight:700;letter-spacing:.06em}
 #rec:empty{display:none}
 #stop{right:14px;bottom:calc(env(safe-area-inset-bottom) + 188px);width:80px;min-height:80px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#e07070,#9e3434);box-shadow:0 10px 24px #0008;display:grid;place-items:center;padding:0}
 #stop i{width:28px;height:28px;border-radius:6px;background:#fff}
@@ -90,6 +90,9 @@ body.adding #map{outline:3px solid var(--acc);outline-offset:-3px}
 #stime{font-size:clamp(28px,9vw,42px);line-height:46px;font-variant-numeric:tabular-nums}
 .car{transition:transform .2s linear}.car svg{display:block;filter:drop-shadow(0 3px 4px #0008)}
 .leaflet-container{background:#e9e9e9}body.night .leaflet-container{background:#1b1b1d}
+.leaflet-tile-pane{filter:grayscale(1) brightness(1.07) contrast(.9)}
+body.night .leaflet-tile-pane{filter:grayscale(1) invert(1) brightness(.88) contrast(.85)}
+body.driving .wp{display:none}
 .sheet{position:fixed;inset:auto 0 0 0;z-index:2000;background:var(--panel);border-top:2px solid var(--acc);border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto;box-shadow:0 -10px 40px #000a}
 .sheet[hidden]{display:none}
 .sheet h2{font:800 24px 'Barlow Condensed',sans-serif;margin:0 0 8px}
@@ -516,12 +519,17 @@ const idb = (() => {
 
 // ---------- Mapa ----------
 const map = L.map('map', { zoomControl: false, rotate: true, rotateControl: false, touchRotate: false, bearing: 0 }).setView([40.29, -3.8], 11);
-const TILE = n => 'https://{s}.basemaps.cartocdn.com/' + (n ? 'dark_all' : 'light_all') + '/{z}/{x}/{y}{r}.png';
-const tiles = L.tileLayer(TILE(false), { maxZoom: 20, subdomains: 'abcd', attribution: '© OpenStreetMap · © CARTO' }).addTo(map);
-let tileErr = 0, tileOsm = false;
-tiles.on('tileerror', () => { if (++tileErr === 8 && navigator.onLine) { tileOsm = true; tiles.setUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png'); } });
+// Mapa de OpenStreetMap (gratis, sin clave) pasado a gris con un filtro; de noche se invierte.
+const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+let tileErr = 0;
+tiles.on('tileerror', () => {
+  if (++tileErr === 8 && navigator.onLine) {
+    tiles.options.maxNativeZoom = 16; tiles.options.attribution = '© Esri, © OpenStreetMap';
+    tiles.setUrl('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}');
+  }
+});
 let night = cfg.night != null ? cfg.night : (h => h < 8 || h >= 20)(new Date().getHours());
-function setNight(n) { night = n; document.body.classList.toggle('night', n); if (!tileOsm) tiles.setUrl(TILE(n)); }
+function setNight(n) { night = n; document.body.classList.toggle('night', n); }
 setNight(night);
 const wpLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map);
 let wps = [], coords = null, A = null, ex = {}, notes = [], meMarker = null, addMode = false;
@@ -762,13 +770,15 @@ $('recdel').onclick = async () => { const id = +$('recs').value; if (!id) return
 fillRecs();
 
 // ---------- Zonas sin cobertura ----------
-const OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const HW = '[highway~"^(' + Object.keys(RANK).join('|') + ')$"]';
 async function overpass(q) {
   for (const u of OVP) {
     try {
-      const r = await fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-      if (r.ok) return await r.json();
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), q.includes('timeout:60') ? 70000 : 18000);
+      const r = await fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl.signal });
+      if (r.ok) { const j = await r.json(); clearTimeout(to); return j; }
+      clearTimeout(to);
     } catch (e) {}
   }
   throw new Error('sin respuesta');
@@ -908,7 +918,7 @@ function motion(pos) {
   if (drive.v < 70) drive.maxV = Math.max(drive.maxV, drive.v);
   if (drive.lastT && drive.v > 2) drive.movT += Math.min(5, (pos.timestamp - drive.lastT) / 1000);
   drive.lastT = pos.timestamp;
-  $('rec').textContent = '● grabando';
+  $('rec').textContent = '● REC';
 }
 function onFix(pos) {
   if (!drive) return;
@@ -936,7 +946,7 @@ async function ensureData(lat, lon) {
   if (!G) G = makeGraph(lat, lon);
   await loadZonesIntoGraph(lat, lon);
   const P = G.f(lat, lon);
-  if (inZone(lat, lon) || gLoading || Date.now() - gFail < 20000 || gCenters.some(c => Math.hypot(c.x - P.x, c.y - P.y) < 1300)) return;
+  if (inZone(lat, lon) || gLoading || Date.now() - gFail < 8000 || gCenters.some(c => Math.hypot(c.x - P.x, c.y - P.y) < 1300)) return;
   gLoading = true;
   try {
     addOsm(G, await overpass('[out:json][timeout:25];way(around:2500,' + lat.toFixed(5) + ',' + lon.toFixed(5) + ')' + HW + ';(._;>;);out body;'));
@@ -948,9 +958,9 @@ async function ensureData(lat, lon) {
 function followFix() {
   const [lat, lon] = drive.pos;
   ensureData(lat, lon);
-  if (!G || !G.nodes.size) { drive.note = gFail ? 'Sin datos de carreteras (sin cobertura y sin zona descargada)' : 'Cargando carreteras…'; return render(); }
+  if (!G || !G.nodes.size) { drive.note = gFail ? 'No llegan los datos de carreteras. Reintentando…' : 'Cargando carreteras de la zona…'; return render(); }
   if (drive.head == null) { drive.note = 'Arranca para saber hacia dónde vas'; return render(); }
-  if (drive.note === 'Arranca para saber hacia dónde vas' || drive.note === 'Cargando carreteras…') drive.note = '';
+  if (/^Arranca|^Cargando|^No llegan/.test(drive.note)) drive.note = '';
   if (A) {
     const P = A.T.proj(lat, lon), loc = locate(A, P.x, P.y, drive.s);
     drive.off = loc.d > 40; if (!drive.off) drive.s = loc.s;
