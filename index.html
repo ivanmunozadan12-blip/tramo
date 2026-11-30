@@ -169,6 +169,9 @@ body.driving .wp{display:none}
   <label for="order">Forma de cantar</label>
   <select id="order"><option value="dir-num">«derecha 4»</option><option value="num-dir">«4 derecha»</option></select>
   <label><input type="checkbox" id="invert"> Escala al revés (1 = la más abierta, 6 = la más cerrada)</label>
+  <label for="sens">Cantidad de notas</label>
+  <select id="sens"><option value="pocas">Pocas: solo curvas claras</option><option value="normal">Normal</option><option value="muchas">Muchas: también curvas suaves</option></select>
+  <label><input type="checkbox" id="crests"> Avisar de cambios de rasante (experimental, puede fallar)</label>
   <label><input type="checkbox" id="beep"> Pitido corto antes de cada nota</label>
   <label for="rate">Velocidad de la voz: <span id="rateV"></span></label><input type="range" id="rate" min="0.8" max="1.8" step="0.1">
   <label for="lead">Antelación: <span id="leadV"></span> (las curvas cerradas se cantan antes)</label><input type="range" id="lead" min="3" max="10" step="1">
@@ -211,7 +214,9 @@ window.addEventListener('unhandledrejection', e => { const el = document.getElem
 <script src="maplibre-gl.js"></script>
 <script id="core">
 // ================= NÚCLEO (sin dependencias, se puede probar aparte) =================
-const STEP = 5, HALF = 3, KTHR = 1 / 350;
+const STEP = 5, HALF = 3;
+// Cantidad de notas: radio máximo que cuenta como curva, giro mínimo, y giro mínimo para un 6
+const SENS = { pocas: { maxR: 140, minDeg: 40, min6: 999, kink: true }, normal: { maxR: 220, minDeg: 30, min6: 40, kink: true }, muchas: { maxR: 350, minDeg: 15, min6: 15, kink: false } };
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 function toXY(coords) {
   const lat0 = coords[0][0], lon0 = coords[0][1];
@@ -232,8 +237,17 @@ function resample(pts, step) {
   return out;
 }
 // Detecta curvas. scale > 1 hace la escala más «cerrada» (números más bajos), < 1 más «abierta».
-function analyze(coords, scale = 1) {
+function analyze(coords, scale = 1, sens = 'normal') {
+  const SN = SENS[sens] || SENS.normal, KTHR = 1 / SN.maxR;
   const T = toXY(coords), p = resample(T.pts, STEP), n = p.length;
+  // Quiebros de los puntos originales del mapa: sirven para distinguir el codo de un cruce de una curva dibujada
+  const vx = [], P0 = T.pts.filter((q, i) => i === 0 || Math.hypot(q.x - T.pts[i - 1].x, q.y - T.pts[i - 1].y) > 0.5);
+  let cum = 0;
+  for (let i = 1; i < P0.length - 1; i++) {
+    cum += Math.hypot(P0[i].x - P0[i - 1].x, P0[i].y - P0[i - 1].y);
+    const a1 = Math.atan2(P0[i].y - P0[i - 1].y, P0[i].x - P0[i - 1].x), a2 = Math.atan2(P0[i + 1].y - P0[i].y, P0[i + 1].x - P0[i].x);
+    vx.push({ s: cum, d: Math.abs(wrap(a2 - a1)) });
+  }
   const A = { T, p, corners: [], len: Math.max(0, n - 1) * STEP };
   if (n < 4) return A;
   const h = [];
@@ -257,20 +271,46 @@ function analyze(coords, scale = 1) {
   for (const r of runs) {
     let ang = 0, km = 0, m1 = 0, m2 = 0; const mid = (r.i0 + r.i1) / 2;
     for (let i = r.i0; i <= r.i1; i++) {
-      ang += d[i]; const a = Math.abs(k[i]); km = Math.max(km, a);
+      const a = Math.abs(k[i]); km = Math.max(km, a);
       if (i <= mid) m1 = Math.max(m1, a); else m2 = Math.max(m2, a);
     }
+    for (let i = Math.max(0, r.i0 - HALF); i <= Math.min(n - 1, r.i1 + HALF); i++) ang += d[i];
     const deg = Math.abs(ang) * 180 / Math.PI;
-    if (deg < 15) continue;
-    const R = 1 / km, len = (r.i1 - r.i0) * STEP;
+    if (deg < SN.minDeg) continue;
+    const len = (r.i1 - r.i0) * STEP;
+    // Radio: tramo más corto que contiene el 80 % del giro (sin el suavizado)
+    const j0 = Math.max(1, r.i0 - HALF), j1 = Math.min(n - 2, r.i1 + HALF), sgn = r.dir === 'L' ? 1 : -1;
+    let tot = 0; for (let j = j0; j <= j1; j++) tot += Math.max(0, sgn * d[j]);
+    let best = Infinity;
+    for (let a = j0, b = j0 - 1, acc = 0; a <= j1; a++) {
+      while (b < j1 && acc < tot * 0.8) { b++; acc += Math.max(0, sgn * d[b]); }
+      if (acc >= tot * 0.8) best = Math.min(best, (b - a + 1) * STEP);
+      acc -= Math.max(0, sgn * d[a]);
+    }
+    const R = Math.max(4, best / (tot * 0.8));
     let g = 6; for (let t = 0; t < TH.length; t++) if (R < TH[t]) { g = t + 1; break; }
+    if (g === 6 && deg < SN.min6) continue;
+    // Codo: casi todo el giro está en un único punto del mapa y es menor de 60° → cruce o desvío, no una curva
+    if (SN.kink && deg < 60) {
+      const a0 = (r.i0 - HALF) * STEP, b0 = (r.i1 + HALF) * STEP;
+      const inRun = vx.filter(v => v.s >= a0 && v.s <= b0), mx = inRun.reduce((m, v) => Math.max(m, v.d), 0);
+      if (mx * 180 / Math.PI >= deg * 0.7) continue;
+    }
     const hair = deg >= 140 && R < 30;
-    const sq = !hair && deg >= 70 && deg <= 115 && R < 20 && len <= 40;
+    const sq = !hair && deg >= 70 && deg <= 115 && R < 24 && len <= 45;
     const mods = [];
     if (!hair && (deg >= 110 || len >= 120)) mods.push('larga');
-    if (R < 130 && m2 > m1 * 1.5) mods.push('cierra');
-    else if (R < 130 && m1 > m2 * 1.5) mods.push('abre');
+    if (R < 130 && len >= 40 && m2 > m1 * 1.8) mods.push('cierra');
+    else if (R < 130 && len >= 40 && m1 > m2 * 1.8) mods.push('abre');
     A.corners.push({ dir: r.dir, g, hair, sq, mods, deg: Math.round(deg), R: Math.round(R), s0: r.i0 * STEP, s1: r.i1 * STEP });
+  }
+  // Desplazamiento lateral (dos giros suaves y opuestos muy seguidos): la carretera no gira, solo se desplaza
+  if (SN.kink) {
+    const c = A.corners;
+    for (let i = c.length - 2; i >= 0; i--) {
+      const a = c[i], b = c[i + 1];
+      if (a.dir !== b.dir && b.s0 - a.s1 < 30 && a.deg < 40 && b.deg < 40 && Math.abs(a.deg - b.deg) < 15) c.splice(i, 2);
+    }
   }
   return A;
 }
@@ -304,7 +344,7 @@ function detectCrests(el, step) {
   const out = [];
   for (let i = 3; i < n - 3; i++) {
     const up = (sm[i] - sm[i - 3]) / (3 * step), dn = (sm[i + 3] - sm[i]) / (3 * step);
-    if (sm[i] >= sm[i - 1] && sm[i] >= sm[i + 1] && up > 0.02 && up - dn > 0.06) {
+    if (sm[i] >= sm[i - 1] && sm[i] >= sm[i + 1] && up > 0.04 && dn < -0.03 && up - dn > 0.1) {
       if (!out.length || i * step - out[out.length - 1] > 100) out.push(i * step);
     }
   }
@@ -491,7 +531,7 @@ const TTS = NATIVE ? plugin('TextToSpeech') : null;
 if (NATIVE && (!BG || !TTS)) setTimeout(() => st('Aviso: faltan piezas nativas (GPS o voz). Se usará lo del navegador.'), 0);
 
 // ---------- Datos guardados ----------
-const cfg = { rate: 1.2, lead: 5, sim: 60, mute: false, scale: 1, order: 'dir-num', invert: false, beep: false };
+const cfg = { rate: 1.2, lead: 5, sim: 60, mute: false, scale: 1, order: 'dir-num', invert: false, beep: false, sens: 'normal', crests: false };
 const ls = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
@@ -592,7 +632,7 @@ function maneuvers(legs) {
   return { turns, rbs };
 }
 function setRoute(c, legs, extra) {
-  coords = c; A = analyze(c, cfg.scale);
+  coords = c; A = analyze(c, cfg.scale, cfg.sens);
   ex = extra || (legs ? maneuvers(legs) : {});
   ex.legs = legs;
   recompute(true);
@@ -614,7 +654,7 @@ function drawRoute(fit) {
 // Rasantes con el mapa de alturas de Open-Meteo
 async function loadCrests(forA) {
   try {
-    if (forA.len > 60000) return;
+    if (!cfg.crests || forA.len > 60000) return;
     const pts = []; for (let s = 0; s <= forA.len; s += 25) pts.push(pointAt(forA, s));
     const el = [];
     for (let i = 0; i < pts.length; i += 100) {
@@ -821,10 +861,13 @@ fillZones();
  ['scale', v => v === 1 ? 'normal' : v > 1 ? 'más cerrada (×' + v.toFixed(2) + ')' : 'más abierta (×' + v.toFixed(2) + ')', 'scale']].forEach(([id, fmt, key]) => {
   const el = $(id); el.value = cfg[key]; $(id + 'V').textContent = fmt(+el.value);
   el.oninput = () => { cfg[key] = +el.value; $(id + 'V').textContent = fmt(cfg[key]); saveCfg(); };
-  if (key === 'scale') el.onchange = () => { if (A && !drive) { A = analyze(coords, cfg.scale); recompute(false); loadCrests(A); } };
+  if (key === 'scale') el.onchange = () => { if (A && !drive) { A = analyze(coords, cfg.scale, cfg.sens); recompute(false); loadCrests(A); } };
 });
 $('order').value = cfg.order; $('order').onchange = () => { cfg.order = $('order').value; saveCfg(); };
 $('invert').checked = cfg.invert; $('invert').onchange = () => { cfg.invert = $('invert').checked; saveCfg(); drawRoute(false); };
+const reanalyze = () => { if (A && !drive && coords) { const keep = ex; A = analyze(coords, cfg.scale, cfg.sens); ex = keep; ex.crests = []; recompute(false); loadCrests(A); st(notes.length + ' notas'); } };
+$('sens').value = cfg.sens; $('sens').onchange = () => { cfg.sens = $('sens').value; saveCfg(); reanalyze(); };
+$('crests').checked = cfg.crests; $('crests').onchange = () => { cfg.crests = $('crests').checked; saveCfg(); reanalyze(); };
 $('beep').checked = cfg.beep; $('beep').onchange = () => { cfg.beep = $('beep').checked; saveCfg(); };
 
 // ---------- Voz ----------
@@ -986,7 +1029,7 @@ function rebuild(lat, lon) {
   if (!sn) { A = null; coords = null; notes = []; clearMarkers(noteMarkers); setRouteLine(); drive.s = null; drive.note = 'No encuentro la carretera'; return; }
   const W = walk(G, sn, 3000);
   if (W.coords.length < 2) return;
-  coords = W.coords; A = analyze(coords, cfg.scale); ex = { rbs: W.rbs };
+  coords = W.coords; A = analyze(coords, cfg.scale, cfg.sens); ex = { rbs: W.rbs };
   notes = buildNotes(A, ex, edits);
   drive.s = 0; drive.off = false; drive.offCount = 0; drive.ended = true; drive.note = '';
   drive.road = sn.w.ref || sn.w.name || '';
