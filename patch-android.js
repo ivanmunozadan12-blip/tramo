@@ -21,4 +21,25 @@ if (fs.existsSync(ma)) {
     fs.writeFileSync(ma, m);
   }
 }
-console.log('Proyecto Android ajustado');
+// Firma fija con debug.keystore del repositorio y número de versión creciente
+const bg = 'android/app/build.gradle';
+let g = fs.readFileSync(bg, 'utf8');
+if (!g.includes('signingConfigs')) {
+  g = g.replace(/^android \{/m, `android {
+    signingConfigs {
+        fija {
+            storeFile file('../../debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }`);
+  g = g.replace(/buildTypes \{/, `buildTypes {
+        debug {
+            signingConfig signingConfigs.fija
+        }`);
+}
+const run = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
+g = g.replace(/versionCode \d+/, 'versionCode ' + run).replace(/versionName "[^"]*"/, 'versionName "3.' + run + '"');
+fs.writeFileSync(bg, g);
+console.log('Proyecto Android ajustado (versión ' + run + ')');
