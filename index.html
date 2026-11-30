@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="maplibre-gl.css">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#121314;--panel:#1c1e20;--line:#33373b;--ink:#f2f2ef;--mute:#9aa0a4;--acc:#ffb000;--l:#4fc3f7;--r:#ff8a50;--n:#ffd54f}
@@ -40,8 +40,8 @@ details h3{font:800 18px 'Barlow Condensed',Barlow,sans-serif;margin:14px 0 6px;
 details label{display:block;font-size:14px;color:var(--mute);margin:8px 0 2px}
 details p{font-size:14px;color:var(--mute);margin:6px 0}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 120px}
-.wp{background:var(--acc);color:#111;border-radius:50%;font:800 15px/28px 'Barlow Condensed',sans-serif;text-align:center;border:2px solid #111}
-.cn{border-radius:6px;font:800 14px/22px 'Barlow Condensed',sans-serif;text-align:center;color:#111;border:1px solid #111}
+.wp{width:28px;height:28px;cursor:pointer;background:var(--acc);color:#111;border-radius:50%;font:800 15px/28px 'Barlow Condensed',sans-serif;text-align:center;border:2px solid #111}
+.cn{min-width:22px;height:22px;padding:0 3px;cursor:pointer;border-radius:6px;font:800 14px/22px 'Barlow Condensed',sans-serif;text-align:center;color:#111;border:1px solid #111}
 .cn.L{background:var(--l)}.cn.R{background:var(--r)}.cn.N{background:var(--n)}.cn.ed{outline:2px solid #fff}
 .me{background:#fff;border:4px solid var(--acc);border-radius:50%}
 
@@ -88,10 +88,8 @@ body.adding #map{outline:3px solid var(--acc);outline-offset:-3px}
 #stats i{display:block;font-style:normal;color:#a9a9a9;font-size:15px}
 #spd{color:var(--pur)}
 #stime{font-size:clamp(28px,9vw,42px);line-height:46px;font-variant-numeric:tabular-nums}
-.car{transition:transform .2s linear}.car svg{display:block;filter:drop-shadow(0 3px 4px #0008)}
-.leaflet-container{background:#e9e9e9}body.night .leaflet-container{background:#1b1b1d}
-.leaflet-tile-pane{filter:grayscale(1) brightness(1.07) contrast(.9)}
-body.night .leaflet-tile-pane{filter:grayscale(1) invert(1) brightness(.88) contrast(.85)}
+  .car svg{display:block;filter:drop-shadow(0 3px 4px #0008)}
+#map{background:#ececec}body.night #map{background:#1b1b1d}.carwrap{width:50px;height:86px}.carwrap svg{width:50px;height:86px}.maplibregl-ctrl-attrib{font-size:11px}
 body.driving .wp{display:none}
 .sheet{position:fixed;inset:auto 0 0 0;z-index:2000;background:var(--panel);border-top:2px solid var(--acc);border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto;box-shadow:0 -10px 40px #000a}
 .sheet[hidden]{display:none}
@@ -210,8 +208,7 @@ window.addEventListener('error', e => { const el = document.getElementById('stat
 window.addEventListener('unhandledrejection', e => { const el = document.getElementById('status'); if (el && e.reason && e.reason.message) el.textContent = 'Error: ' + e.reason.message; });
 </script>
 <script src="capacitor.js"></script>
-<script src="leaflet.js"></script>
-<script src="leaflet-rotate.js"></script>
+<script src="maplibre-gl.js"></script>
 <script id="core">
 // ================= NÚCLEO (sin dependencias, se puede probar aparte) =================
 const STEP = 5, HALF = 3, KTHR = 1 / 350;
@@ -517,36 +514,51 @@ const idb = (() => {
   return { all: s => tx(s, 'readonly', x => x.getAll()).catch(() => []), put: (s, v) => tx(s, 'readwrite', x => x.put(v)), del: (s, id) => tx(s, 'readwrite', x => x.delete(id)) };
 })();
 
-// ---------- Mapa ----------
-const map = L.map('map', { zoomControl: false, rotate: true, rotateControl: false, touchRotate: false, bearing: 0 }).setView([40.29, -3.8], 11);
-// Mapa de OpenStreetMap (gratis, sin clave) pasado a gris con un filtro; de noche se invierte.
-const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
-let tileErr = 0;
-tiles.on('tileerror', () => {
-  if (++tileErr === 8 && navigator.onLine) {
-    tiles.options.maxNativeZoom = 16; tiles.options.attribution = '© Esri, © OpenStreetMap';
-    tiles.setUrl('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}');
-  }
-});
+// ---------- Mapa (MapLibre + OpenFreeMap: gratis, sin clave) ----------
+const STYLE = n => 'https://tiles.openfreemap.org/styles/' + (n ? 'dark' : 'positron');
 let night = cfg.night != null ? cfg.night : (h => h < 8 || h >= 20)(new Date().getHours());
-function setNight(n) { night = n; document.body.classList.toggle('night', n); }
-setNight(night);
-const wpLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map);
+document.body.classList.toggle('night', night);
+const map = new maplibregl.Map({ container: 'map', style: STYLE(night), center: [-3.8, 40.29], zoom: 10, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 70 });
+map.touchZoomRotate.disableRotation();
+const EMPTY = { type: 'FeatureCollection', features: [] };
+const routeGeo = () => coords ? { type: 'Feature', geometry: { type: 'LineString', coordinates: coords.map(c => [c[1], c[0]]) } } : EMPTY;
+function addRouteLayers() {
+  if (map.getSource('route')) return;
+  map.addSource('route', { type: 'geojson', data: routeGeo() });
+  map.addLayer({ id: 'route-case', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': night ? '#2b1f55' : '#ffffff', 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 10, 5, 15, 14, 18, 34] } });
+  map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#8b5cf6', 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 10, 3, 15, 9, 18, 24] } });
+}
+map.on('style.load', addRouteLayers);
+map.on('styledata', () => { if (map.isStyleLoaded() && !map.getSource('route')) addRouteLayers(); });
+const setRouteLine = () => { const src = map.getSource('route'); if (src) src.setData(routeGeo()); };
+function setNight(n) { night = n; document.body.classList.toggle('night', n); map.setStyle(STYLE(n), { diff: false }); }
+// Marcadores HTML sencillos
+const mk = (html, cls, ll, opts) => { const el = document.createElement('div'); el.className = cls; el.innerHTML = html; return new maplibregl.Marker(Object.assign({ element: el }, opts || {})).setLngLat([ll[1], ll[0]]).addTo(map); };
+let wpMarkers = [], noteMarkers = [];
+const clearMarkers = a => { a.forEach(m => m.remove()); a.length = 0; };
+function fitCoords(c) {
+  if (!c || !c.length) return;
+  let s = 90, w = 180, n = -90, e = -180;
+  c.forEach(p => { s = Math.min(s, p[0]); n = Math.max(n, p[0]); w = Math.min(w, p[1]); e = Math.max(e, p[1]); });
+  map.jumpTo({ bearing: 0, pitch: 0 });
+  map.fitBounds([[w, s], [e, n]], { padding: 40, duration: 0, maxZoom: 16 });
+}
+const goTo = (ll, z) => map.jumpTo({ center: [ll[1], ll[0]], zoom: z, bearing: 0, pitch: 0 });
 let wps = [], coords = null, A = null, ex = {}, notes = [], meMarker = null, addMode = false;
 const opt = () => ({ order: cfg.order, invert: cfg.invert });
 const kindClass = n => n.dir === 'L' ? 'L' : n.dir === 'R' ? 'R' : 'N';
 
 map.on('click', e => {
   if (document.body.classList.contains('driving')) return;
-  if (addMode) return addNoteAt(e.latlng);
-  addWp([e.latlng.lat, e.latlng.lng]);
+  if (addMode) return addNoteAt({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+  addWp([e.lngLat.lat, e.lngLat.lng]);
 });
 function addWp(ll, front) { front ? wps.unshift(ll) : wps.push(ll); drawWps(); if (wps.length >= 2) route(); }
 function drawWps() {
-  wpLayer.clearLayers();
-  wps.forEach((w, i) => L.marker(w, { icon: L.divIcon({ className: 'wp', html: i === 0 ? 'S' : i === wps.length - 1 ? 'M' : String(i), iconSize: [28, 28] }) }).addTo(wpLayer));
+  clearMarkers(wpMarkers);
+  wps.forEach((w, i) => wpMarkers.push(mk(i === 0 ? 'S' : i === wps.length - 1 ? 'M' : String(i), 'wp', w)));
 }
-function resetRoute() { coords = A = null; ex = {}; notes = []; routeLayer.clearLayers(); ['go', 'sim', 'save', 'addn'].forEach(id => $(id).disabled = true); setAdd(false); }
+function resetRoute() { coords = A = null; ex = {}; notes = []; clearMarkers(noteMarkers); setRouteLine(); ['go', 'sim', 'save', 'addn'].forEach(id => $(id).disabled = true); setAdd(false); }
 
 async function route() {
   st('Calculando ruta…');
@@ -590,14 +602,14 @@ function setRoute(c, legs, extra) {
 }
 function recompute(fit) { if (!A) return; notes = buildNotes(A, ex, edits); drawRoute(fit); }
 function drawRoute(fit) {
-  routeLayer.clearLayers();
+  clearMarkers(noteMarkers); setRouteLine();
   if (!A) return;
-  const line = L.polyline(coords, { color: '#8b5cf6', weight: 9, opacity: 0.95, lineJoin: 'round' }).addTo(routeLayer);
   notes.forEach(n => {
-    const m = L.marker(n.ll, { icon: L.divIcon({ className: 'cn ' + kindClass(n) + (n.edited ? ' ed' : ''), html: shortNote(n, opt()).core, iconSize: [22, 22] }) }).addTo(routeLayer);
-    m.on('click', () => { if (!drive) openEditor(n); });
+    const m = mk(shortNote(n, opt()).core, 'cn ' + kindClass(n) + (n.edited ? ' ed' : ''), n.ll);
+    m.getElement().addEventListener('click', ev => { ev.stopPropagation(); if (!drive) openEditor(n); });
+    noteMarkers.push(m);
   });
-  if (fit) map.fitBounds(line.getBounds(), { padding: [30, 30] });
+  if (fit) fitCoords(coords);
 }
 // Rasantes con el mapa de alturas de Open-Meteo
 async function loadCrests(forA) {
@@ -629,7 +641,7 @@ $('sf').addEventListener('submit', async e => {
     st('Toca un resultado para añadirlo a la ruta');
     j.forEach(it => {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = it.display_name;
-      b.onclick = () => { box.innerHTML = ''; $('q').value = ''; map.setView([+it.lat, +it.lon], 13); addWp([+it.lat, +it.lon]); };
+      b.onclick = () => { box.innerHTML = ''; $('q').value = ''; goTo([+it.lat, +it.lon], 13); addWp([+it.lat, +it.lon]); };
       box.appendChild(b);
     });
   } catch (err) { st('Error al buscar: ' + err.message); }
@@ -673,7 +685,7 @@ function onePosition(cb) {
 }
 $('mine').onclick = () => {
   st('Buscando tu ubicación…');
-  onePosition(ll => { map.setView(ll, 14); addWp(ll, true); st(wps.length < 2 ? 'Ahora toca el destino en el mapa' : 'Ruta desde tu ubicación'); });
+  onePosition(ll => { goTo(ll, 14); addWp(ll, true); st(wps.length < 2 ? 'Ahora toca el destino en el mapa' : 'Ruta desde tu ubicación'); });
 };
 $('undo').onclick = () => { wps.pop(); drawWps(); wps.length >= 2 ? route() : resetRoute(); };
 $('clear').onclick = () => { wps = []; drawWps(); resetRoute(); st('Toca el mapa para poner salida, paradas y meta.'); };
@@ -854,14 +866,13 @@ const mDist = (p, q) => { const kx = Math.cos(p[0] * Math.PI / 180) * 111320; re
 function start(mode) {
   if (!A && mode !== 'follow') return;
   setAdd(false);
-  document.body.classList.add('driving'); setTimeout(() => map.invalidateSize(), 60);
+  document.body.classList.add('driving'); setTimeout(() => map.resize(), 60);
   drive = { mode, s: null, v: 0, called: new Set(), hist: [], off: undefined, ended: false, note: '', planned: coords ? { coords, legs: ex.legs, wps } : null,
     t0: Date.now(), dist: 0, maxV: 0, movT: 0, count: 0, track: [] };
-  if (mode === 'follow') { A = null; coords = null; ex = {}; notes = []; routeLayer.clearLayers(); drive.note = 'Esperando GPS…'; }
+  if (mode === 'follow') { A = null; coords = null; ex = {}; notes = []; clearMarkers(noteMarkers); setRouteLine(); drive.note = 'Esperando GPS…'; }
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {}
   wake(); speak(mode === 'sim' ? 'Simulación. Vamos' : 'Vamos', true);
   drive.ticker = setInterval(clock, 100); clock();
-  map.setZoom(cfg.dzoom || 17, { animate: false });
   if (mode === 'sim') {
     drive.s = 0; drive.off = false; let last = performance.now();
     drive.timer = setInterval(() => {
@@ -972,7 +983,7 @@ function followFix() {
 function rebuild(lat, lon) {
   drive.built = Date.now();
   const sn = snap(G, G.f(lat, lon), drive.head);
-  if (!sn) { A = null; coords = null; notes = []; routeLayer.clearLayers(); drive.s = null; drive.note = 'No encuentro la carretera'; return; }
+  if (!sn) { A = null; coords = null; notes = []; clearMarkers(noteMarkers); setRouteLine(); drive.s = null; drive.note = 'No encuentro la carretera'; return; }
   const W = walk(G, sn, 3000);
   if (W.coords.length < 2) return;
   coords = W.coords; A = analyze(coords, cfg.scale); ex = { rbs: W.rbs };
@@ -1080,21 +1091,19 @@ function render() {
   $('pdot').style.bottom = 'calc(5px + (100% - 36px) * ' + f.toFixed(3) + ')';
   if (drive.pos) {
     const hdg = drive.head != null ? 90 - drive.head * 180 / Math.PI : 0;
-    if (!meMarker) meMarker = L.marker(drive.pos, { icon: L.divIcon({ className: '', html: '<div class="car">' + CAR + '</div>', iconSize: [34, 58], iconAnchor: [17, 29] }), zIndexOffset: 1000, interactive: false }).addTo(map);
-    else meMarker.setLatLng(drive.pos);
-    const car = meMarker.getElement() && meMarker.getElement().querySelector('.car');
-    try { map.setBearing(headingUp ? -hdg : 0); } catch (e) {}
-    if (car) car.style.transform = 'rotate(' + (headingUp ? 0 : hdg) + 'deg)';
+    if (!meMarker) { meMarker = mk('<div class="car">' + CAR + '</div>', 'carwrap', drive.pos, { rotationAlignment: 'map', pitchAlignment: 'map' }); }
+    else meMarker.setLngLat([drive.pos[1], drive.pos[0]]);
+    meMarker.setRotation(hdg);
+    // Cámara detrás del coche: inclinada, con el rumbo arriba y el coche en la parte baja
+    const H = map.getContainer().clientHeight;
+    map.easeTo({ center: [drive.pos[1], drive.pos[0]], bearing: headingUp ? hdg : 0, pitch: headingUp ? 62 : 0, zoom: cfg.dzoom || 17.5,
+      padding: { top: Math.round(H * (headingUp ? 0.5 : 0.2)), bottom: 0, left: 0, right: 0 }, duration: drive.mode === 'sim' ? 220 : 900, easing: t => t, essential: true });
     $('cmpN').style.transform = 'rotate(' + (headingUp ? -hdg : 0) + 'deg)';
-    // centrar un poco por delante del coche para ver más carretera
-    const z = map.getZoom(), mpp = 156543.03 * Math.cos(drive.pos[0] * Math.PI / 180) / Math.pow(2, z), sz = map.getSize(), ahead = (headingUp ? sz.y * 0.2 : Math.min(sz.x, sz.y) * 0.12) * mpp;
-    const rad = hdg * Math.PI / 180, kx = Math.cos(drive.pos[0] * Math.PI / 180) * 111320;
-    map.setView([drive.pos[0] + Math.cos(rad) * ahead / 110540, drive.pos[1] + Math.sin(rad) * ahead / kx], z, { animate: false });
   }
 }
 $('cmp').onclick = () => { headingUp = !headingUp; cfg.headingUp = headingUp; saveCfg(); if (drive) render(); };
-$('zin').onclick = () => { cfg.dzoom = Math.min(19, (cfg.dzoom || 17) + 1); saveCfg(); map.setZoom(cfg.dzoom, { animate: false }); if (drive) render(); };
-$('zout').onclick = () => { cfg.dzoom = Math.max(12, (cfg.dzoom || 17) - 1); saveCfg(); map.setZoom(cfg.dzoom, { animate: false }); if (drive) render(); };
+$('zin').onclick = () => { cfg.dzoom = Math.min(19.5, (cfg.dzoom || 17.5) + 0.75); saveCfg(); if (drive) render(); else map.zoomIn(); };
+$('zout').onclick = () => { cfg.dzoom = Math.max(13, (cfg.dzoom || 17.5) - 0.75); saveCfg(); if (drive) render(); else map.zoomOut(); };
 $('night').onclick = () => { cfg.night = !night; saveCfg(); setNight(cfg.night); };
 async function stop() {
   if (!drive) return;
@@ -1102,13 +1111,13 @@ async function stop() {
   if (d.timer) clearInterval(d.timer);
   if (d.ticker) clearInterval(d.ticker);
   stopWatch(); drive = null; shutUp();
-  try { map.setBearing(0); } catch (e) {}
   if (wl) { wl.release().catch(() => {}); wl = null; }
-  if (meMarker) { map.removeLayer(meMarker); meMarker = null; }
+  if (meMarker) { meMarker.remove(); meMarker = null; }
   $('rec').textContent = '';
   document.body.classList.remove('driving');
   if (d.mode === 'follow') { if (d.planned) { wps = d.planned.wps || []; drawWps(); setRoute(d.planned.coords, d.planned.legs); } else resetRoute(); }
-  setTimeout(() => { map.invalidateSize(); if (coords) map.fitBounds(L.polyline(coords).getBounds(), { padding: [30, 30] }); }, 60);
+  map.stop(); map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+  setTimeout(() => { map.resize(); if (coords) fitCoords(coords); else map.jumpTo({ bearing: 0, pitch: 0 }); }, 60);
   // Resumen y grabación
   const mins = (Date.now() - d.t0) / 60000, km = d.dist / 1000, avg = d.movT > 0 ? d.dist / d.movT * 3.6 : 0;
   let msg = '';

@@ -1,7 +1,7 @@
 // Tramo: guarda la app y los trozos de mapa vistos para poder abrirla sin cobertura
-const APP = 'tramo-app-v6', TILES = 'tramo-tiles-v1', MAX_TILES = 3000;
+const APP = 'tramo-app-v7', TILES = 'tramo-tiles-v2', MAX_TILES = 3000;
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png',
-  './leaflet.css', './leaflet.js', './leaflet-rotate.js', './capacitor.js'];
+  './maplibre-gl.css', './maplibre-gl.js', './capacitor.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -21,7 +21,7 @@ self.addEventListener('fetch', e => {
   // Ruta, búsqueda y carreteras: siempre de internet
   if (/router\.project-osrm|nominatim|overpass|open-meteo/.test(url.hostname)) return;
   // Mapa: primero lo guardado
-  if (url.hostname === 'tile.openstreetmap.org' || url.hostname === 'server.arcgisonline.com') {
+  if (url.hostname === 'tiles.openfreemap.org') {
     e.respondWith(caches.open(TILES).then(async c => {
       const hit = await c.match(req); if (hit) return hit;
       const res = await fetch(req);
