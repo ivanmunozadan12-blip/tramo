@@ -1,0 +1,6 @@
+{
+  "appId": "es.tramo.notas",
+  "appName": "Tramo",
+  "webDir": "www",
+  "android": { "useLegacyBridge": true }
+}

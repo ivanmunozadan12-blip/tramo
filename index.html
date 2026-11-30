@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121314">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Tramo · notas de rally</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#121314;--panel:#1c1e20;--line:#33373b;--ink:#f2f2ef;--mute:#9aa0a4;--acc:#ffb000;--l:#4fc3f7;--r:#ff8a50;--n:#ffd54f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif}
+body{display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font:800 24px 'Barlow Condensed',Barlow,sans-serif;margin:0;flex:1}
+header h1 b{color:var(--acc)}
+button,select,input{font:inherit;color:var(--ink);background:#2a2d30;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px}
+input[type=range]{padding:0;min-height:32px;accent-color:var(--acc);width:100%}
+input[type=checkbox]{min-height:0;width:22px;height:22px;accent-color:var(--acc);vertical-align:middle}
+button.pri{background:var(--acc);color:#111;border-color:var(--acc);font-weight:600}
+button.on{background:var(--ink);color:#111;border-color:var(--ink)}
+button:disabled{opacity:.4}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#map{flex:1;min-height:180px;background:#222}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px;background:var(--panel);border-top:1px solid var(--line)}
+.bar>*{flex:1 1 auto}
+#sf{display:flex;gap:8px;padding:8px 12px;background:var(--panel)}
+#sf input{flex:1}
+#res{display:flex;flex-direction:column;gap:4px;padding:0 12px;background:var(--panel)}
+#res button{text-align:left;font-size:14px;padding:8px 12px}
+#status{padding:6px 12px;color:var(--mute);font-size:14px;background:var(--panel)}
+details{padding:0 12px 8px;background:var(--panel);max-height:55vh;overflow:auto}
+summary{cursor:pointer;padding:10px 0;color:var(--mute)}
+details h3{font:800 18px 'Barlow Condensed',Barlow,sans-serif;margin:14px 0 6px;color:var(--acc)}
+details label{display:block;font-size:14px;color:var(--mute);margin:8px 0 2px}
+details p{font-size:14px;color:var(--mute);margin:6px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 120px}
+.wp{background:var(--acc);color:#111;border-radius:50%;font:800 15px/28px 'Barlow Condensed',sans-serif;text-align:center;border:2px solid #111}
+.cn{border-radius:6px;font:800 14px/22px 'Barlow Condensed',sans-serif;text-align:center;color:#111;border:1px solid #111}
+.cn.L{background:var(--l)}.cn.R{background:var(--r)}.cn.N{background:var(--n)}.cn.ed{outline:2px solid #fff}
+.me{background:#fff;border:4px solid var(--acc);border-radius:50%}
+#board,#drivebar{display:none}
+body.driving #board,body.driving #drivebar{display:flex}
+body.driving #sf,body.driving #res,body.driving #planbar,body.driving #opts,body.driving #status{display:none}
+body.driving #map{flex:0 0 24vh}
+body.adding #map{outline:3px solid var(--acc);outline-offset:-3px}
+#board{flex:1;flex-direction:column;padding:10px 12px;gap:8px}
+.n{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:0 14px;border-radius:14px;background:var(--panel);padding:6px 16px;font-family:'Barlow Condensed',Barlow,sans-serif}
+.n .d{grid-column:1/-1;color:var(--mute);font-weight:600}
+.n .ar,.n .t{font-weight:800;line-height:1}
+.n .m{font-weight:600;text-transform:uppercase}
+.n.L .ar,.n.L .t{color:var(--l)}.n.R .ar,.n.R .t{color:var(--r)}.n.N .ar,.n.N .t{color:var(--n)}
+.e0{flex:1.6;border:2px solid var(--line)}
+.e0 .t{font-size:clamp(80px,22vw,150px)}.e0 .ar{font-size:54px}.e0 .m{font-size:28px}.e0 .d{font-size:26px}
+.e1 .t{font-size:56px}.e1 .ar{font-size:30px}.e1 .m{font-size:21px}.e1 .d{font-size:18px}
+.n:empty{visibility:hidden}
+.e2{opacity:.7}.e2 .t{font-size:38px}.e2 .ar{font-size:22px}.e2 .m{font-size:17px}.e2 .d{font-size:16px}
+.meta{display:flex;justify-content:space-between;color:var(--mute);font-size:15px;gap:8px}
+#spd{font:800 26px 'Barlow Condensed',sans-serif;color:var(--ink)}
+#rec{color:#ff5252;font-weight:600}
+#last{color:var(--mute);font-size:14px;min-height:20px}
+.sheet{position:fixed;inset:auto 0 0 0;z-index:2000;background:var(--panel);border-top:2px solid var(--acc);border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto;box-shadow:0 -10px 40px #000a}
+.sheet[hidden]{display:none}
+.sheet h2{font:800 24px 'Barlow Condensed',sans-serif;margin:0 0 8px}
+.sheet p,.sheet li{color:#cfd3d6;font-size:15px}
+.sheet ol{padding-left:22px;margin:8px 0}
+.sheet .hl{color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:8px 0}
+.grid button{padding:0;font:800 20px 'Barlow Condensed',sans-serif}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button{min-height:38px;font-size:15px;padding:0 12px;border-radius:20px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.stats div{background:#2a2d30;border-radius:10px;padding:8px 12px}
+.stats b{display:block;font:800 30px 'Barlow Condensed',sans-serif}
+.stats span{color:var(--mute);font-size:14px}
+@media(max-width:380px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><h1>TRAMO <b>·</b> notas de rally</h1><button id="inst" hidden>Instalar app</button></header>
+
+<form id="sf"><input id="q" placeholder="Buscar lugar (o toca el mapa)" autocomplete="off"><button>Buscar</button></form>
+<div id="res"></div>
+
+<section id="board">
+  <div id="n0" class="n e0"></div>
+  <div id="n1" class="n e1"></div>
+  <div id="n2" class="n e2"></div>
+  <div class="meta"><span id="spd">0 km/h</span><span id="rec"></span><span id="prog"></span></div>
+  <div id="last"></div>
+</section>
+
+<div id="map"></div>
+<div id="status">Toca el mapa para poner salida, paradas y meta, o pulsa «Sigue la carretera».</div>
+
+<div class="bar" id="planbar">
+  <button id="mine">Mi ubicación</button>
+  <button id="undo">Deshacer</button>
+  <button id="clear">Borrar</button>
+  <button id="addn" disabled>Añadir nota</button>
+  <button id="sim" disabled>Simular</button>
+  <button id="follow">Sigue la carretera</button>
+  <button id="go" class="pri" disabled>Empezar ruta</button>
+</div>
+
+<details id="opts">
+  <summary>Rutas, grabaciones, mapas sin cobertura y ajustes</summary>
+  <h3>Rutas guardadas</h3>
+  <div class="row"><input id="rname" placeholder="Nombre de la ruta"><button id="save" disabled>Guardar ruta</button></div>
+  <div class="row" style="margin-top:8px"><select id="saved"></select><button id="load">Cargar</button><button id="del">Borrar</button></div>
+
+  <h3>Trayectos grabados</h3>
+  <p>Cada vez que conduces con GPS se graba el recorrido. Cárgalo para ver qué notas salen, corrígelas tocando cada curva y ajusta la escala. Tus correcciones se aplican siempre que pases por ese tramo en el mismo sentido.</p>
+  <div class="row"><select id="recs"></select><button id="recload">Revisar</button><button id="recdel">Borrar</button></div>
+
+  <h3>Carreteras sin cobertura</h3>
+  <p>Para «Sigue la carretera» en zonas sin señal: centra el mapa en la zona (máx. unos 25 × 25 km) y descárgala.</p>
+  <div class="row"><input id="zname" placeholder="Nombre de la zona"><button id="zdl">Descargar zona visible</button></div>
+  <div class="row" style="margin-top:8px"><select id="zones"></select><button id="zdel">Borrar</button></div>
+
+  <h3>Notas</h3>
+  <label for="scale">Escala: <span id="scaleV"></span></label><input type="range" id="scale" min="0.7" max="1.4" step="0.05">
+  <label for="order">Forma de cantar</label>
+  <select id="order"><option value="dir-num">«derecha 4»</option><option value="num-dir">«4 derecha»</option></select>
+  <label><input type="checkbox" id="invert"> Escala al revés (1 = la más abierta, 6 = la más cerrada)</label>
+  <label><input type="checkbox" id="beep"> Pitido corto antes de cada nota</label>
+  <label for="rate">Velocidad de la voz: <span id="rateV"></span></label><input type="range" id="rate" min="0.8" max="1.8" step="0.1">
+  <label for="lead">Antelación: <span id="leadV"></span> (las curvas cerradas se cantan antes)</label><input type="range" id="lead" min="3" max="10" step="1">
+  <label for="simv">Velocidad de simulación: <span id="simvV"></span></label><input type="range" id="simv" min="20" max="140" step="10">
+  <p>1 = curva más cerrada, 6 = casi plana. H = horquilla, E = escuadra, T = cruce, ↻ = rotonda, ∩ = cambio de rasante, ! = aviso tuyo.</p>
+  <p>Las rasantes salen de un mapa de alturas con resolución de unos 90 m: detecta las grandes, no los baches pequeños. Las notas son automáticas y pueden fallar. Úsalas como ayuda, respeta los límites y no toques el móvil conduciendo.</p>
+</details>
+
+<div class="bar" id="drivebar"><button id="mute">Silenciar</button><button id="stop" class="pri">Terminar</button></div>
+
+<!-- Editor de notas -->
+<div class="sheet" id="ed" hidden>
+  <h2 id="edT">Editar nota</h2>
+  <div class="grid" id="edG"></div>
+  <div class="row"><button id="edL">◀ Izquierda</button><button id="edR">Derecha ▶</button></div>
+  <div class="chips" id="edM"></div>
+  <div class="row"><button id="edSave" class="pri">Guardar</button><button id="edDel">Quitar nota</button></div>
+  <div class="row" style="margin-top:8px"><button id="edReset">Volver a la automática</button><button id="edX">Cancelar</button></div>
+</div>
+
+<!-- Ayuda GPS -->
+<div class="sheet" id="help" hidden>
+  <h2 id="helpT">No hay GPS</h2>
+  <div id="helpB"></div>
+  <div class="row"><button id="helpSet" hidden>Abrir ajustes</button><button id="helpRetry" class="pri">Reintentar</button><button id="helpX">Cerrar</button></div>
+</div>
+
+<!-- Resumen -->
+<div class="sheet" id="sum" hidden>
+  <h2>Resumen del tramo</h2>
+  <div class="stats" id="sumS"></div>
+  <p id="sumP"></p>
+  <div class="row"><button id="sumX" class="pri">Cerrar</button></div>
+</div>
+
+<script src="leaflet.js"></script>
+<script id="core">
+// ================= NÚCLEO (sin dependencias, se puede probar aparte) =================
+const STEP = 5, HALF = 3, KTHR = 1 / 350;
+const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+function toXY(coords) {
+  const lat0 = coords[0][0], lon0 = coords[0][1];
+  const kx = Math.cos(lat0 * Math.PI / 180) * 111320, ky = 110540;
+  const proj = (lat, lon) => ({ x: (lon - lon0) * kx, y: (lat - lat0) * ky });
+  const unproj = (x, y) => [lat0 + y / ky, lon0 + x / kx];
+  return { pts: coords.map(c => proj(c[0], c[1])), proj, unproj };
+}
+function resample(pts, step) {
+  const out = [{ x: pts[0].x, y: pts[0].y }]; let carry = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy);
+    if (!L) continue;
+    let d = step - carry;
+    while (d <= L) { out.push({ x: a.x + dx * d / L, y: a.y + dy * d / L }); d += step; }
+    carry = L - (d - step);
+  }
+  return out;
+}
+// Detecta curvas. scale > 1 hace la escala más «cerrada» (números más bajos), < 1 más «abierta».
+function analyze(coords, scale = 1) {
+  const T = toXY(coords), p = resample(T.pts, STEP), n = p.length;
+  const A = { T, p, corners: [], len: Math.max(0, n - 1) * STEP };
+  if (n < 4) return A;
+  const h = [];
+  for (let i = 0; i < n - 1; i++) h.push(Math.atan2(p[i + 1].y - p[i].y, p[i + 1].x - p[i].x));
+  const d = new Array(n).fill(0);
+  for (let i = 1; i < n - 1; i++) d[i] = wrap(h[i] - h[i - 1]);
+  const k = new Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    let s = 0, c = 0;
+    for (let j = i - HALF; j <= i + HALF; j++) if (j >= 0 && j < n) { s += d[j]; c++; }
+    k[i] = s / (c * STEP);
+  }
+  const runs = []; let cur = null;
+  for (let i = 0; i < n; i++) {
+    if (Math.abs(k[i]) <= KTHR) continue;
+    const dir = k[i] > 0 ? 'L' : 'R';
+    if (cur && cur.dir === dir && i - cur.i1 <= 4) cur.i1 = i;
+    else { cur = { dir, i0: i, i1: i }; runs.push(cur); }
+  }
+  const TH = [22, 35, 55, 85, 130].map(v => v * scale);
+  for (const r of runs) {
+    let ang = 0, km = 0, m1 = 0, m2 = 0; const mid = (r.i0 + r.i1) / 2;
+    for (let i = r.i0; i <= r.i1; i++) {
+      ang += d[i]; const a = Math.abs(k[i]); km = Math.max(km, a);
+      if (i <= mid) m1 = Math.max(m1, a); else m2 = Math.max(m2, a);
+    }
+    const deg = Math.abs(ang) * 180 / Math.PI;
+    if (deg < 15) continue;
+    const R = 1 / km, len = (r.i1 - r.i0) * STEP;
+    let g = 6; for (let t = 0; t < TH.length; t++) if (R < TH[t]) { g = t + 1; break; }
+    const hair = deg >= 140 && R < 30;
+    const sq = !hair && deg >= 70 && deg <= 115 && R < 20 && len <= 40;
+    const mods = [];
+    if (!hair && (deg >= 110 || len >= 120)) mods.push('larga');
+    if (R < 130 && m2 > m1 * 1.5) mods.push('cierra');
+    else if (R < 130 && m1 > m2 * 1.5) mods.push('abre');
+    A.corners.push({ dir: r.dir, g, hair, sq, mods, deg: Math.round(deg), R: Math.round(R), s0: r.i0 * STEP, s1: r.i1 * STEP });
+  }
+  return A;
+}
+function locate(A, x, y, hint) {
+  const p = A.p, n = p.length; let best = 0, bd = Infinity;
+  const scan = (a, b) => {
+    for (let i = Math.max(0, a); i < Math.min(n - 1, b); i++) {
+      const ax = p[i].x, ay = p[i].y, dx = p[i + 1].x - ax, dy = p[i + 1].y - ay;
+      let t = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1); t = Math.max(0, Math.min(1, t));
+      const ex = ax + dx * t - x, ey = ay + dy * t - y, d2 = ex * ex + ey * ey;
+      if (d2 < bd) { bd = d2; best = i + t; }
+    }
+  };
+  if (hint != null) { const i = Math.floor(hint / STEP); scan(i - 40, i + 300); }
+  if (hint == null || bd > 3600) { bd = Infinity; scan(0, n); }
+  return { s: best * STEP, d: Math.sqrt(bd) };
+}
+function pointAt(A, s) {
+  const f = Math.max(0, Math.min(A.p.length - 1, s / STEP)), i = Math.max(0, Math.min(A.p.length - 2, Math.floor(f))), t = f - i;
+  const a = A.p[i], b = A.p[i + 1] || a;
+  return A.T.unproj(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+}
+function headingAt(A, s) {
+  const n = A.p.length, i = Math.round(s / STEP), a = A.p[Math.max(0, i - 2)], b = A.p[Math.min(n - 1, i + 2)];
+  return Math.atan2(b.y - a.y, b.x - a.x);
+}
+// Cambios de rasante a partir de alturas cada `step` metros
+function detectCrests(el, step) {
+  const n = el.length; if (n < 7) return [];
+  const sm = el.map((_, i) => { let s = 0, c = 0; for (let j = i - 1; j <= i + 1; j++) if (j >= 0 && j < n) { s += el[j]; c++; } return s / c; });
+  const out = [];
+  for (let i = 3; i < n - 3; i++) {
+    const up = (sm[i] - sm[i - 3]) / (3 * step), dn = (sm[i + 3] - sm[i]) / (3 * step);
+    if (sm[i] >= sm[i - 1] && sm[i] >= sm[i + 1] && up > 0.02 && up - dn > 0.06) {
+      if (!out.length || i * step - out[out.length - 1] > 100) out.push(i * step);
+    }
+  }
+  return out;
+}
+// Junta curvas, rotondas, cruces, rasantes y las notas editadas por el usuario
+function buildNotes(A, ex, edits) {
+  ex = ex || {}; edits = edits || [];
+  let notes = A.corners.map(c => Object.assign({ kind: 'corner' }, c, { mods: c.mods.slice(), sm: (c.s0 + c.s1) / 2 }));
+  const drop = (a, b) => { notes = notes.filter(n => n.sm < a || n.sm > b); };
+  for (const r of ex.rbs || []) { drop(r.s0 - 15, r.s1 + 15); notes.push({ kind: 'rb', exit: r.exit, s0: r.s0, s1: r.s1, sm: (r.s0 + r.s1) / 2, mods: [] }); }
+  for (const t of ex.turns || []) { drop(t.s - 25, t.s + 25); notes.push({ kind: 'turn', type: t.type, dir: t.dir, s0: Math.max(0, t.s - 10), s1: t.s + 10, sm: t.s, mods: [] }); }
+  for (const s of ex.crests || []) {
+    notes.push({ kind: 'crest', s0: s, s1: s, sm: s, mods: [] });
+    for (const n of notes) if (n.kind === 'corner' && n.s0 >= s - 10 && n.s0 - s < 60 && !n.mods.includes('ciega')) n.mods.push('ciega');
+  }
+  for (const n of notes) { n.ll = pointAt(A, n.sm); n.hd = headingAt(A, n.sm); }
+  for (const e of edits) {
+    const ep = A.T.proj(e.lat, e.lon);
+    let best = null, bd = 25;
+    for (const n of notes) {
+      const np = A.T.proj(n.ll[0], n.ll[1]), d = Math.hypot(np.x - ep.x, np.y - ep.y);
+      if (d < bd && Math.abs(wrap(n.hd - e.hd)) < Math.PI / 4) { bd = d; best = n; }
+    }
+    if (best) { if (e.del) best.del = true; else { applyEdit(best, e); best.edited = e.id; } continue; }
+    if (e.add && !e.del) {
+      const L = locate(A, ep.x, ep.y, null);
+      if (L.d < 20 && Math.abs(wrap(headingAt(A, L.s) - e.hd)) < Math.PI / 4) {
+        const n = { kind: 'custom', s0: Math.max(0, L.s - 5), s1: L.s + 5, sm: L.s, mods: [], ll: pointAt(A, L.s), hd: headingAt(A, L.s), edited: e.id };
+        applyEdit(n, e); notes.push(n);
+      }
+    }
+  }
+  notes = notes.filter(n => !n.del).sort((a, b) => a.s0 - b.s0);
+  notes.forEach((n, i) => { const nx = notes[i + 1]; n.gap = nx ? nx.s0 - n.s1 : null; n.key = n.kind + ':' + Math.round(n.sm / 5); });
+  return notes;
+}
+function applyEdit(n, e) {
+  if (e.shape === 'custom') n.kind = 'custom';
+  else if (e.shape) { n.kind = 'corner'; n.g = e.g || n.g || 4; n.hair = e.shape === 'H'; n.sq = e.shape === 'E'; }
+  if (e.dir) n.dir = e.dir;
+  if (e.mods) n.mods = e.mods.slice();
+}
+function distWord(g) {
+  if (g == null) return '';
+  if (g < 20) return 'y';
+  if (g < 100) return String(Math.round(g / 10) * 10);
+  if (g < 300) return String(Math.round(g / 50) * 50);
+  return String(Math.min(1000, Math.round(g / 100) * 100));
+}
+const ORD = ['', 'primera', 'segunda', 'tercera', 'cuarta', 'quinta', 'sexta', 'séptima', 'octava'];
+// Texto hablado. o = { order: 'dir-num' | 'num-dir', invert: bool }
+function label(n, o) {
+  o = o || {};
+  const side = n.dir === 'L' ? 'izquierda' : 'derecha', g = o.invert ? 7 - n.g : n.g;
+  let t;
+  if (n.kind === 'corner') t = n.hair ? 'horquilla ' + side : n.sq ? 'escuadra ' + side : (o.order === 'num-dir' ? g + ' ' + side : side + ' ' + g);
+  else if (n.kind === 'rb') t = 'rotonda, ' + (ORD[n.exit] || n.exit) + ' salida';
+  else if (n.kind === 'turn') t = n.type === 'fork' ? 'bifurcación, ' + side : n.type === 'ramp' ? 'salida a la ' + side : 'cruce a la ' + side;
+  else if (n.kind === 'crest') t = 'cambio';
+  else return n.mods.join(' ') || 'cuidado';
+  return n.mods.length ? t + ' ' + n.mods.join(' ') : t;
+}
+// Para el tablero: flecha, símbolo grande y texto pequeño
+function shortNote(n, o) {
+  o = o || {};
+  const ar = n.dir === 'L' ? '◀' : n.dir === 'R' ? '▶' : '';
+  if (n.kind === 'corner') {
+    const extra = n.hair ? ['horquilla'] : n.sq ? ['escuadra'] : [];
+    return { ar, core: n.hair ? 'H' : n.sq ? 'E' : String(o.invert ? 7 - n.g : n.g), mods: extra.concat(n.mods).join(' ') };
+  }
+  if (n.kind === 'rb') return { ar: '↻', core: String(n.exit), mods: ['rotonda · salida'].concat(n.mods).join(' ') };
+  if (n.kind === 'turn') return { ar, core: n.type === 'fork' ? 'Y' : 'T', mods: [n.type === 'fork' ? 'bifurcación' : n.type === 'ramp' ? 'salida' : 'cruce'].concat(n.mods).join(' ') };
+  if (n.kind === 'crest') return { ar: '', core: '∩', mods: ['cambio'].concat(n.mods).join(' ') };
+  return { ar, core: '!', mods: n.mods.join(' ') || 'cuidado' };
+}
+
+// ---------- «Sigue la carretera»: grafo de OpenStreetMap ----------
+const RANK = { motorway: 0, trunk: 1, primary: 2, secondary: 3, tertiary: 4, unclassified: 5, residential: 6, motorway_link: 7, trunk_link: 7, primary_link: 7, secondary_link: 7, tertiary_link: 7, living_street: 8 };
+function makeGraph(lat0, lon0) {
+  const kx = Math.cos(lat0 * Math.PI / 180) * 111320, ky = 110540;
+  return { f: (lat, lon) => ({ x: (lon - lon0) * kx, y: (lat - lat0) * ky }), b: (x, y) => [lat0 + y / ky, lon0 + x / kx], nodes: new Map(), ways: new Set() };
+}
+function addOsm(G, data) {
+  for (const e of data.elements) if (e.type === 'node' && !G.nodes.has(e.id)) { const p = G.f(e.lat, e.lon); G.nodes.set(e.id, { id: e.id, lat: e.lat, lon: e.lon, x: p.x, y: p.y, adj: [] }); }
+  for (const e of data.elements) {
+    if (e.type !== 'way' || G.ways.has(e.id)) continue;
+    const t = e.tags || {}; if (!(t.highway in RANK)) continue;
+    G.ways.add(e.id);
+    const rb = t.junction === 'roundabout' || t.junction === 'circular';
+    const w = { id: e.id, rank: RANK[t.highway], name: t.name || '', ref: t.ref || '', rb };
+    const ow = (t.oneway === 'yes' || t.oneway === '1' || rb || t.highway === 'motorway' || t.highway === 'motorway_link') ? 1 : t.oneway === '-1' ? -1 : 0;
+    for (let i = 0; i < e.nodes.length - 1; i++) {
+      const a = G.nodes.get(e.nodes[i]), b = G.nodes.get(e.nodes[i + 1]); if (!a || !b) continue;
+      if (ow >= 0) a.adj.push({ to: b, w }); if (ow <= 0) b.adj.push({ to: a, w });
+    }
+  }
+}
+// Deja solo lo necesario de una respuesta de Overpass (para guardar zonas)
+function compactOsm(data) {
+  return { elements: data.elements.map(e => e.type === 'node' ? { type: 'node', id: e.id, lat: e.lat, lon: e.lon }
+    : { type: 'way', id: e.id, nodes: e.nodes, tags: { highway: e.tags.highway, name: e.tags.name, ref: e.tags.ref, oneway: e.tags.oneway, junction: e.tags.junction } }) };
+}
+const brg = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+const sameRoad = (a, b) => a === b || (a.ref && a.ref === b.ref) || (a.name && a.name === b.name);
+function snap(G, P, head) {
+  let best = null;
+  for (const a of G.nodes.values()) {
+    if (Math.abs(a.x - P.x) > 1000 || Math.abs(a.y - P.y) > 1000) continue;
+    for (const e of a.adj) {
+      const b = e.to, dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy || 1;
+      let t = ((P.x - a.x) * dx + (P.y - a.y) * dy) / L2; t = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(a.x + dx * t - P.x, a.y + dy * t - P.y); if (d > 35) continue;
+      const ang = Math.abs(wrap(Math.atan2(dy, dx) - head)) * 180 / Math.PI; if (ang > 60) continue;
+      const sc = d + ang * 0.5; if (!best || sc < best.sc) best = { sc, a, b, w: e.w, t };
+    }
+  }
+  return best;
+}
+// Da la vuelta a una rotonda y elige la salida que mejor sigue la carretera
+function ring(start, from, inW, inHead) {
+  const nodes = [start], exits = []; let cur = start, k = 0;
+  for (let i = 0; i < 80; i++) {
+    if (i > 0) {
+      const ex = cur.adj.filter(e => !e.w.rb);
+      if (ex.length) { k++; ex.forEach(e => exits.push({ k, i, e, node: cur })); }
+    }
+    const nx = cur.adj.find(e => e.w.rb && e.to !== nodes[nodes.length - 2]);
+    if (!nx || nx.to === start) break;
+    cur = nx.to; nodes.push(cur);
+  }
+  let best = null;
+  for (const x of exits) {
+    if (x.e.to === from) continue;
+    const ang = Math.abs(wrap(brg(x.node, x.e.to) - inHead)) * 180 / Math.PI;
+    const sc = ang + (sameRoad(x.e.w, inW) ? 0 : 40) + Math.max(0, x.e.w.rank - inW.rank) * 15;
+    if (!best || sc < best.sc) best = Object.assign({ sc }, x);
+  }
+  return best && { nodes: nodes.slice(0, best.i + 1), edge: best.e, exit: best.k };
+}
+function walk(G, sn, maxLen) {
+  const { a, b } = sn, px = a.x + (b.x - a.x) * sn.t, py = a.y + (b.y - a.y) * sn.t;
+  const coords = [G.b(px, py), [b.lat, b.lon]], rbs = [];
+  let prev = a, cur = b, w = sn.w, len = Math.hypot(b.x - px, b.y - py);
+  const seen = new Set(); let lastInc = Math.atan2(b.y - a.y, b.x - a.x);
+  const step = (to, nw) => { prev = cur; cur = to; w = nw; len += Math.hypot(cur.x - prev.x, cur.y - prev.y); coords.push([cur.lat, cur.lon]); };
+  while (len < maxLen && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    const inc = Math.hypot(cur.x - prev.x, cur.y - prev.y) > 1 ? brg(prev, cur) : lastInc; lastInc = inc; let best = null;
+    for (const e of cur.adj) {
+      if (e.to === prev) continue;
+      const turn = Math.abs(wrap(brg(cur, e.to) - inc)) * 180 / Math.PI; if (turn > 150) continue;
+      const sc = turn + (sameRoad(e.w, w) ? 0 : 35) + Math.max(0, e.w.rank - w.rank) * 15;
+      if (!best || sc < best.sc) best = { sc, e };
+    }
+    if (!best) break;
+    if (best.e.w.rb && !w.rb) {
+      const inW = w, d0 = len; step(best.e.to, best.e.w);
+      const r = ring(cur, prev, inW, inc);
+      if (!r) break;
+      for (let i = 1; i < r.nodes.length; i++) step(r.nodes[i], w);
+      rbs.push({ s0: d0, s1: len, exit: r.exit });
+      step(r.edge.to, r.edge.w); r.nodes.forEach(nd => seen.add(nd.id));
+      continue;
+    }
+    step(best.e.to, best.e.w);
+  }
+  return { coords, rbs };
+}
+</script>
+<script>
+// ================= APP =================
+{
+const $ = id => document.getElementById(id);
+const st = t => { $('status').textContent = t; };
+const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+const BG = NATIVE ? Capacitor.registerPlugin('BackgroundGeolocation') : null;
+const TTS = NATIVE ? Capacitor.registerPlugin('TextToSpeech') : null;
+
+// ---------- Datos guardados ----------
+const cfg = { rate: 1.2, lead: 5, sim: 60, mute: false, scale: 1, order: 'dir-num', invert: false, beep: false };
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+};
+Object.assign(cfg, ls.get('tramo-cfg', {}));
+const saveCfg = () => ls.set('tramo-cfg', cfg);
+let edits = ls.get('tramo-edits', []);
+const saveEdits = () => ls.set('tramo-edits', edits);
+const idb = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('tramo', 1);
+    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('zones', { keyPath: 'id' }); d.createObjectStore('recs', { keyPath: 'id' }); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const tx = (store, mode, fn) => open().then(db => new Promise((res, rej) => {
+    const t = db.transaction(store, mode), q = fn(t.objectStore(store));
+    t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error);
+  }));
+  return { all: s => tx(s, 'readonly', x => x.getAll()).catch(() => []), put: (s, v) => tx(s, 'readwrite', x => x.put(v)), del: (s, id) => tx(s, 'readwrite', x => x.delete(id)) };
+})();
+
+// ---------- Mapa ----------
+const map = L.map('map', { zoomControl: false }).setView([40.29, -3.8], 11);
+const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+let tileErr = 0;
+tiles.on('tileerror', () => { if (++tileErr === 6 && navigator.onLine) tiles.setUrl('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'); });
+const wpLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map);
+let wps = [], coords = null, A = null, ex = {}, notes = [], meMarker = null, addMode = false;
+const opt = () => ({ order: cfg.order, invert: cfg.invert });
+const kindClass = n => n.dir === 'L' ? 'L' : n.dir === 'R' ? 'R' : 'N';
+
+map.on('click', e => {
+  if (document.body.classList.contains('driving')) return;
+  if (addMode) return addNoteAt(e.latlng);
+  addWp([e.latlng.lat, e.latlng.lng]);
+});
+function addWp(ll, front) { front ? wps.unshift(ll) : wps.push(ll); drawWps(); if (wps.length >= 2) route(); }
+function drawWps() {
+  wpLayer.clearLayers();
+  wps.forEach((w, i) => L.marker(w, { icon: L.divIcon({ className: 'wp', html: i === 0 ? 'S' : i === wps.length - 1 ? 'M' : String(i), iconSize: [28, 28] }) }).addTo(wpLayer));
+}
+function resetRoute() { coords = A = null; ex = {}; notes = []; routeLayer.clearLayers(); ['go', 'sim', 'save', 'addn'].forEach(id => $(id).disabled = true); setAdd(false); }
+
+async function route() {
+  st('Calculando ruta…');
+  const q = wps.map(w => w[1].toFixed(6) + ',' + w[0].toFixed(6)).join(';');
+  try {
+    const r = await fetch('https://router.project-osrm.org/route/v1/driving/' + q + '?overview=full&geometries=geojson&steps=true');
+    const j = await r.json();
+    if (j.code !== 'Ok') throw new Error(j.message || j.code);
+    const rt = j.routes[0];
+    setRoute(rt.geometry.coordinates.map(c => [c[1], c[0]]), rt.legs);
+  } catch (e) { st('No se pudo calcular la ruta (' + e.message + '). Prueba otra vez.'); }
+}
+// Cruces y rotondas de la ruta (maniobras de OSRM)
+function maneuvers(legs) {
+  const turns = [], rbs = [];
+  const sOf = loc => { const P = A.T.proj(loc[1], loc[0]), L = locate(A, P.x, P.y, null); return L.d < 30 ? L.s : null; };
+  for (const leg of legs || []) {
+    const steps = leg.steps || [];
+    steps.forEach((s, i) => {
+      const m = s.maneuver || {}, mod = m.modifier || '', dir = mod.includes('left') ? 'L' : mod.includes('right') ? 'R' : null;
+      if (m.type === 'roundabout' || m.type === 'rotary' || m.type === 'roundabout turn') {
+        const s0 = sOf(m.location), nx = steps[i + 1], s1 = nx ? sOf(nx.maneuver.location) : null;
+        if (s0 != null) rbs.push({ s0, s1: s1 != null && s1 > s0 ? s1 : s0 + 30, exit: m.exit || 1 });
+      } else if (dir && !mod.includes('slight') && (m.type === 'turn' || m.type === 'end of road')) {
+        const s0 = sOf(m.location); if (s0 != null) turns.push({ s: s0, dir, type: 'turn' });
+      } else if (dir && (m.type === 'fork' || m.type === 'on ramp' || m.type === 'off ramp')) {
+        const s0 = sOf(m.location); if (s0 != null) turns.push({ s: s0, dir, type: m.type === 'fork' ? 'fork' : 'ramp' });
+      }
+    });
+  }
+  return { turns, rbs };
+}
+function setRoute(c, legs, extra) {
+  coords = c; A = analyze(c, cfg.scale);
+  ex = extra || (legs ? maneuvers(legs) : {});
+  ex.legs = legs;
+  recompute(true);
+  st((A.len / 1000).toFixed(1) + ' km · ' + notes.length + ' notas · toca una nota para corregirla');
+  ['go', 'sim', 'save', 'addn'].forEach(id => $(id).disabled = false);
+  loadCrests(A);
+}
+function recompute(fit) { if (!A) return; notes = buildNotes(A, ex, edits); drawRoute(fit); }
+function drawRoute(fit) {
+  routeLayer.clearLayers();
+  if (!A) return;
+  const line = L.polyline(coords, { color: '#ffb000', weight: 5 }).addTo(routeLayer);
+  notes.forEach(n => {
+    const m = L.marker(n.ll, { icon: L.divIcon({ className: 'cn ' + kindClass(n) + (n.edited ? ' ed' : ''), html: shortNote(n, opt()).core, iconSize: [22, 22] }) }).addTo(routeLayer);
+    m.on('click', () => { if (!drive) openEditor(n); });
+  });
+  if (fit) map.fitBounds(line.getBounds(), { padding: [30, 30] });
+}
+// Rasantes con el mapa de alturas de Open-Meteo
+async function loadCrests(forA) {
+  try {
+    if (forA.len > 60000) return;
+    const pts = []; for (let s = 0; s <= forA.len; s += 25) pts.push(pointAt(forA, s));
+    const el = [];
+    for (let i = 0; i < pts.length; i += 100) {
+      const ch = pts.slice(i, i + 100);
+      const r = await fetch('https://api.open-meteo.com/v1/elevation?latitude=' + ch.map(p => p[0].toFixed(5)).join(',') + '&longitude=' + ch.map(p => p[1].toFixed(5)).join(','));
+      const j = await r.json(); if (!j.elevation) return;
+      el.push(...j.elevation);
+    }
+    if (A !== forA) return;
+    ex.crests = detectCrests(el, 25);
+    recompute(false);
+  } catch (e) {}
+}
+
+// ---------- Búsqueda ----------
+$('sf').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('q').value.trim(); if (!q) return;
+  st('Buscando…'); const box = $('res'); box.innerHTML = '';
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=es&q=' + encodeURIComponent(q));
+    const j = await r.json();
+    if (!j.length) { st('Sin resultados'); return; }
+    st('Toca un resultado para añadirlo a la ruta');
+    j.forEach(it => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = it.display_name;
+      b.onclick = () => { box.innerHTML = ''; $('q').value = ''; map.setView([+it.lat, +it.lon], 13); addWp([+it.lat, +it.lon]); };
+      box.appendChild(b);
+    });
+  } catch (err) { st('Error al buscar: ' + err.message); }
+});
+
+// ---------- Ayuda del GPS ----------
+const HELP_WEB = '<ol>' +
+  '<li><b>Ábrela desde su dirección https</b> (la de GitHub Pages) o instala el APK. Si la abres como archivo desde Claude, Descargas o WhatsApp, Android no le da el GPS.</li>' +
+  '<li><b>Permiso en Chrome para esta web:</b> toca el icono junto a la dirección → Permisos → Ubicación → Permitir.</li>' +
+  '<li><b>Permiso de Chrome en Android:</b> Ajustes → Aplicaciones → Chrome → Permisos → Ubicación → Permitir.</li>' +
+  '<li><b>Ubicación del móvil encendida:</b> baja la barra de notificaciones y activa «Ubicación».</li></ol>';
+function gpsHelp(code) {
+  let t = 'No hay GPS', b = '';
+  if (code === 'insecure') { t = 'Esta forma de abrir la app bloquea el GPS'; b = '<p class="hl">La página no está abierta de forma segura (https), así que el móvil no le deja usar la ubicación.</p>' + HELP_WEB; }
+  else if (code === 'native-denied') { t = 'Tramo no tiene permiso de ubicación'; b = '<p>Pulsa «Abrir ajustes» → Permisos → Ubicación → <b>Permitir siempre</b> (o «solo mientras se usa»). Activa también la ubicación del móvil.</p>'; }
+  else if (code === 1) { t = 'Ubicación bloqueada'; b = '<p>El navegador ha denegado el GPS. Revisa en este orden:</p>' + HELP_WEB; }
+  else if (code === 2) { t = 'No se encuentra la posición'; b = '<p>Activa la ubicación del móvil (barra de notificaciones → Ubicación) y, si estás dentro de un edificio, sal al exterior.</p>'; }
+  else if (code === 3) { t = 'El GPS tarda demasiado'; b = '<p>Sin señal todavía. Sal al exterior o espera un poco y pulsa «Reintentar».</p>'; }
+  else b = '<p>Este navegador no tiene GPS. Usa Chrome o instala el APK.</p>';
+  $('helpT').textContent = t; $('helpB').innerHTML = b;
+  $('helpSet').hidden = !NATIVE; $('help').hidden = false;
+}
+$('helpX').onclick = () => { $('help').hidden = true; };
+$('helpSet').onclick = () => { if (BG) BG.openSettings(); };
+$('helpRetry').onclick = () => { $('help').hidden = true; if (drive) { stopWatch(); startWatch(); } };
+
+// Posición puntual (botón «Mi ubicación»)
+function onePosition(cb) {
+  if (NATIVE) {
+    let id = null;
+    BG.addWatcher({ requestPermissions: true, stale: true }, (loc, err) => {
+      if (id != null) BG.removeWatcher({ id });
+      if (err) return gpsHelp(err.code === 'NOT_AUTHORIZED' ? 'native-denied' : 2);
+      if (loc) cb([loc.latitude, loc.longitude]);
+    }).then(x => { id = x; });
+    return;
+  }
+  if (!window.isSecureContext) return gpsHelp('insecure');
+  if (!navigator.geolocation) return gpsHelp(0);
+  navigator.geolocation.getCurrentPosition(p => cb([p.coords.latitude, p.coords.longitude]), e => gpsHelp(e.code), { enableHighAccuracy: true, timeout: 15000 });
+}
+$('mine').onclick = () => {
+  st('Buscando tu ubicación…');
+  onePosition(ll => { map.setView(ll, 14); addWp(ll, true); st(wps.length < 2 ? 'Ahora toca el destino en el mapa' : 'Ruta desde tu ubicación'); });
+};
+$('undo').onclick = () => { wps.pop(); drawWps(); wps.length >= 2 ? route() : resetRoute(); };
+$('clear').onclick = () => { wps = []; drawWps(); resetRoute(); st('Toca el mapa para poner salida, paradas y meta.'); };
+
+// ---------- Editor de notas ----------
+const SHAPES = ['1', '2', '3', '4', '5', '6', 'H', 'E'];
+const MODS = ['larga', 'cierra', 'abre', 'no cortar', 'cuidado', 'estrecha', 'bache', 'firme roto', 'grava', 'ciega', 'cambio', 'salto'];
+let edNote = null, edState = null;
+function setAdd(on) { addMode = on; document.body.classList.toggle('adding', on); $('addn').classList.toggle('on', on); if (on) st('Toca el punto de la ruta donde quieres la nota'); }
+$('addn').onclick = () => setAdd(!addMode);
+function addNoteAt(latlng) {
+  setAdd(false);
+  const P = A.T.proj(latlng.lat, latlng.lng), L0 = locate(A, P.x, P.y, null);
+  if (L0.d > 40) return st('Toca más cerca de la ruta');
+  openEditor({ kind: 'custom', mods: ['cuidado'], ll: pointAt(A, L0.s), hd: headingAt(A, L0.s), isNew: true });
+}
+function openEditor(n) {
+  edNote = n;
+  const g = n.kind === 'corner' ? (n.hair ? 'H' : n.sq ? 'E' : String(cfg.invert ? 7 - n.g : n.g)) : null;
+  edState = { shape: g, dir: n.dir || null, mods: n.mods.slice() };
+  $('edT').textContent = n.isNew ? 'Nueva nota' : 'Corregir: «' + label(n, opt()) + '»';
+  $('edReset').hidden = !n.edited;
+  drawEditor(); $('ed').hidden = false;
+}
+function drawEditor() {
+  $('edG').innerHTML = ''; $('edM').innerHTML = '';
+  SHAPES.forEach(s => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = s;
+    if (edState.shape === s) b.className = 'on';
+    b.onclick = () => { edState.shape = edState.shape === s ? null : s; if (edState.shape && !edState.dir) edState.dir = 'R'; drawEditor(); };
+    $('edG').appendChild(b);
+  });
+  $('edL').className = edState.dir === 'L' ? 'on' : ''; $('edR').className = edState.dir === 'R' ? 'on' : '';
+  MODS.forEach(m => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = m;
+    if (edState.mods.includes(m)) b.className = 'on';
+    b.onclick = () => { const i = edState.mods.indexOf(m); i < 0 ? edState.mods.push(m) : edState.mods.splice(i, 1); drawEditor(); };
+    $('edM').appendChild(b);
+  });
+}
+$('edL').onclick = () => { edState.dir = edState.dir === 'L' ? null : 'L'; drawEditor(); };
+$('edR').onclick = () => { edState.dir = edState.dir === 'R' ? null : 'R'; drawEditor(); };
+const closeEd = () => { $('ed').hidden = true; edNote = null; };
+$('edX').onclick = closeEd;
+function putEdit(e) {
+  const n = edNote;
+  if (n.edited) edits = edits.filter(x => x.id !== n.edited);
+  if (e) edits.push(Object.assign({ id: Date.now(), lat: +n.ll[0].toFixed(6), lon: +n.ll[1].toFixed(6), hd: +n.hd.toFixed(3) }, e));
+  saveEdits(); closeEd(); recompute(false);
+}
+$('edSave').onclick = () => {
+  const s = edState.shape, e = { mods: edState.mods.slice(), dir: edState.dir || undefined, add: !!edNote.isNew || edNote.kind === 'custom' };
+  if (!s) { if (edNote.kind === 'custom' || edNote.isNew) e.shape = 'custom'; }
+  else if (s === 'H' || s === 'E') e.shape = s;
+  else { e.shape = 'num'; e.g = cfg.invert ? 7 - +s : +s; }
+  if (e.shape === 'custom' && !e.mods.length) e.mods = ['cuidado'];
+  if (e.shape && e.shape !== 'custom' && !e.dir) e.dir = 'R';
+  putEdit(e);
+};
+$('edDel').onclick = () => { if (edNote.isNew) return closeEd(); putEdit(edNote.kind === 'custom' && edNote.edited ? null : { del: true }); };
+$('edReset').onclick = () => putEdit(null);
+
+// ---------- Rutas guardadas ----------
+function fillSel(sel, items, empty) {
+  sel.innerHTML = '';
+  if (!items.length) { const o = document.createElement('option'); o.textContent = empty; o.value = ''; sel.appendChild(o); return; }
+  items.forEach(it => { const o = document.createElement('option'); o.value = it.v; o.textContent = it.t; sel.appendChild(o); });
+}
+const fillSaved = () => fillSel($('saved'), ls.get('tramo-rutas', []).map((r, i) => ({ v: i, t: r.name })), 'Sin rutas guardadas');
+$('save').onclick = () => {
+  if (!coords) return;
+  const name = $('rname').value.trim() || ('Ruta ' + new Date().toLocaleDateString('es-ES'));
+  const a = ls.get('tramo-rutas', []); a.push({ name, wps, coords, legs: ex.legs ? ex.legs.map(l => ({ steps: l.steps.map(s => ({ maneuver: s.maneuver })) })) : null });
+  st(ls.set('tramo-rutas', a) ? 'Ruta «' + name + '» guardada' : 'No se pudo guardar (memoria llena)');
+  $('rname').value = ''; fillSaved();
+};
+$('load').onclick = () => { const r = ls.get('tramo-rutas', [])[+$('saved').value]; if (!r) return; wps = r.wps || []; drawWps(); setRoute(r.coords, r.legs); };
+$('del').onclick = () => { const a = ls.get('tramo-rutas', []), i = +$('saved').value; if (!a[i]) return; const n = a[i].name; a.splice(i, 1); ls.set('tramo-rutas', a); fillSaved(); st('Ruta «' + n + '» borrada'); };
+fillSaved();
+
+// ---------- Grabaciones ----------
+let recList = [];
+async function fillRecs() {
+  recList = (await idb.all('recs')).sort((a, b) => b.id - a.id);
+  fillSel($('recs'), recList.map(r => ({ v: r.id, t: r.name })), 'Sin trayectos grabados');
+}
+$('recload').onclick = () => {
+  const r = recList.find(x => x.id === +$('recs').value); if (!r) return;
+  wps = []; drawWps(); setRoute(r.pts, null, {});
+  st('Trayecto «' + r.name + '»: ' + (A.len / 1000).toFixed(1) + ' km · ' + notes.length + ' notas. Toca las que no te cuadren.');
+  $('opts').open = false;
+};
+$('recdel').onclick = async () => { const id = +$('recs').value; if (!id) return; await idb.del('recs', id).catch(() => {}); fillRecs(); };
+fillRecs();
+
+// ---------- Zonas sin cobertura ----------
+const OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const HW = '[highway~"^(' + Object.keys(RANK).join('|') + ')$"]';
+async function overpass(q) {
+  for (const u of OVP) {
+    try {
+      const r = await fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      if (r.ok) return await r.json();
+    } catch (e) {}
+  }
+  throw new Error('sin respuesta');
+}
+let zoneList = [];
+async function fillZones() {
+  zoneList = await idb.all('zones');
+  fillSel($('zones'), zoneList.map(z => ({ v: z.id, t: z.name })), 'Sin zonas descargadas');
+}
+$('zdl').onclick = async () => {
+  const b = map.getBounds(), s = b.getSouth(), w = b.getWest(), n = b.getNorth(), e = b.getEast();
+  const km2 = (n - s) * 110.5 * (e - w) * 111.3 * Math.cos(s * Math.PI / 180);
+  if (km2 > 650) return st('Zona demasiado grande (' + Math.round(km2) + ' km²). Acerca el mapa.');
+  st('Descargando carreteras…'); $('zdl').disabled = true;
+  try {
+    const j = await overpass('[out:json][timeout:60];way(' + [s, w, n, e].map(v => v.toFixed(5)).join(',') + ')' + HW + ';(._;>;);out body;');
+    const name = $('zname').value.trim() || ('Zona ' + new Date().toLocaleDateString('es-ES'));
+    await idb.put('zones', { id: Date.now(), name, bbox: [s, w, n, e], data: compactOsm(j) });
+    $('zname').value = ''; st('Zona «' + name + '» guardada (' + j.elements.length + ' elementos)'); fillZones();
+  } catch (err) { st('No se pudo descargar la zona (' + err.message + ')'); }
+  $('zdl').disabled = false;
+};
+$('zdel').onclick = async () => { const id = +$('zones').value; if (!id) return; await idb.del('zones', id).catch(() => {}); fillZones(); };
+fillZones();
+
+// ---------- Ajustes ----------
+[['rate', v => v.toFixed(1) + '×', 'rate'], ['lead', v => v + ' s', 'lead'], ['simv', v => v + ' km/h', 'sim'],
+ ['scale', v => v === 1 ? 'normal' : v > 1 ? 'más cerrada (×' + v.toFixed(2) + ')' : 'más abierta (×' + v.toFixed(2) + ')', 'scale']].forEach(([id, fmt, key]) => {
+  const el = $(id); el.value = cfg[key]; $(id + 'V').textContent = fmt(+el.value);
+  el.oninput = () => { cfg[key] = +el.value; $(id + 'V').textContent = fmt(cfg[key]); saveCfg(); };
+  if (key === 'scale') el.onchange = () => { if (A && !drive) { A = analyze(coords, cfg.scale); recompute(false); loadCrests(A); } };
+});
+$('order').value = cfg.order; $('order').onchange = () => { cfg.order = $('order').value; saveCfg(); };
+$('invert').checked = cfg.invert; $('invert').onchange = () => { cfg.invert = $('invert').checked; saveCfg(); drawRoute(false); };
+$('beep').checked = cfg.beep; $('beep').onchange = () => { cfg.beep = $('beep').checked; saveCfg(); };
+
+// ---------- Voz ----------
+let voice = null, actx = null;
+const pickVoice = () => { const vs = speechSynthesis.getVoices(); voice = vs.find(v => v.lang === 'es-ES') || vs.find(v => (v.lang || '').startsWith('es')) || null; };
+if (!NATIVE && 'speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function beep() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+    o.frequency.value = 1150; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.1);
+  } catch (e) {}
+}
+function speak(t, noBeep) {
+  $('last').textContent = '« ' + t + ' »';
+  if (cfg.mute) return;
+  const go = () => {
+    if (NATIVE) { TTS.speak({ text: t, lang: 'es-ES', rate: cfg.rate, volume: 1, category: 'playback' }).catch(() => {}); return; }
+    if (!('speechSynthesis' in window)) return;
+    if (speechSynthesis.pending) speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t); u.lang = 'es-ES'; if (voice) u.voice = voice; u.rate = cfg.rate;
+    speechSynthesis.speak(u);
+  };
+  if (cfg.beep && !noBeep) { beep(); setTimeout(go, 140); } else go();
+}
+const shutUp = () => { try { NATIVE ? TTS.stop() : speechSynthesis.cancel(); } catch (e) {} };
+const setMuteBtn = () => { $('mute').textContent = cfg.mute ? 'Activar voz' : 'Silenciar'; };
+$('mute').onclick = () => { cfg.mute = !cfg.mute; saveCfg(); setMuteBtn(); if (cfg.mute) shutUp(); };
+setMuteBtn();
+
+// ---------- Conducción ----------
+let drive = null, wl = null;
+const wake = async () => { try { wl = await navigator.wakeLock.request('screen'); } catch (e) {} };
+document.addEventListener('visibilitychange', () => { if (drive && document.visibilityState === 'visible') wake(); });
+const mDist = (p, q) => { const kx = Math.cos(p[0] * Math.PI / 180) * 111320; return Math.hypot((p[1] - q[1]) * kx, (p[0] - q[0]) * 110540); };
+
+function start(mode) {
+  if (!A && mode !== 'follow') return;
+  setAdd(false);
+  document.body.classList.add('driving'); setTimeout(() => map.invalidateSize(), 60);
+  drive = { mode, s: null, v: 0, called: new Set(), hist: [], off: undefined, ended: false, note: '', planned: coords ? { coords, legs: ex.legs, wps } : null,
+    t0: Date.now(), dist: 0, maxV: 0, movT: 0, count: 0, track: [] };
+  if (mode === 'follow') { A = null; coords = null; ex = {}; notes = []; routeLayer.clearLayers(); drive.note = 'Esperando GPS…'; }
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {}
+  wake(); speak(mode === 'sim' ? 'Simulación. Vamos' : 'Vamos', true);
+  if (mode === 'sim') {
+    drive.s = 0; drive.off = false; let last = performance.now();
+    drive.timer = setInterval(() => {
+      const t = performance.now(), dt = (t - last) / 1000; last = t;
+      drive.v = cfg.sim / 3.6; drive.s = Math.min(A.len, drive.s + drive.v * dt);
+      drive.dist = drive.s; drive.maxV = drive.v; drive.movT += dt;
+      drive.pos = pointAt(A, drive.s); tick();
+    }, 200);
+  } else startWatch();
+  tick();
+}
+function startWatch() {
+  if (NATIVE) {
+    BG.addWatcher({ backgroundMessage: 'Tramo está leyendo la carretera. Toca para volver.', backgroundTitle: 'Tramo · notas activas', requestPermissions: true, stale: false, distanceFilter: 0 },
+      (loc, err) => {
+        if (!drive) return;
+        if (err) { gpsHelp(err.code === 'NOT_AUTHORIZED' ? 'native-denied' : 2); drive.note = 'Sin GPS'; return render(); }
+        onFix({ coords: { latitude: loc.latitude, longitude: loc.longitude, speed: loc.speed, heading: loc.bearing, accuracy: loc.accuracy }, timestamp: loc.time || Date.now() });
+      }).then(id => { if (drive) drive.nid = id; else BG.removeWatcher({ id }); });
+    return;
+  }
+  if (!window.isSecureContext) { drive.note = 'GPS bloqueado'; gpsHelp('insecure'); return render(); }
+  if (!navigator.geolocation) { drive.note = 'Sin GPS'; gpsHelp(0); return render(); }
+  drive.watch = navigator.geolocation.watchPosition(onFix, e => {
+    if (!drive) return;
+    // Sin señal un rato (túneles, etc.): solo un aviso pequeño. La ayuda grande, solo si está bloqueado o nunca ha habido señal.
+    drive.note = e.code === 1 ? 'GPS bloqueado' : 'Buscando señal GPS…';
+    if (e.code === 1 || (!drive.lastLL && e.code === 2)) gpsHelp(e.code);
+    render();
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+}
+function stopWatch() {
+  if (!drive) return;
+  if (drive.watch != null) { navigator.geolocation.clearWatch(drive.watch); drive.watch = null; }
+  if (drive.nid != null) { BG.removeWatcher({ id: drive.nid }); drive.nid = null; }
+}
+
+// Velocidad, rumbo, grabación y estadísticas
+function motion(pos) {
+  const c = pos.coords, ll = [c.latitude, c.longitude], l = drive.lastLL;
+  let v = c.speed;
+  if (v == null || isNaN(v)) v = l && pos.timestamp > l.t ? mDist(ll, l.ll) / ((pos.timestamp - l.t) / 1000) : 0;
+  drive.v = v || 0; drive.pos = ll; if (['Sin GPS', 'Esperando GPS…', 'Buscando señal GPS…'].includes(drive.note)) drive.note = '';
+  if (c.heading != null && !isNaN(c.heading) && drive.v > 1.5) drive.head = (90 - c.heading) * Math.PI / 180;
+  if (!l || mDist(ll, l.ll) > 8) {
+    if (l && (c.heading == null || isNaN(c.heading))) { const kx = Math.cos(ll[0] * Math.PI / 180) * 111320; drive.head = Math.atan2((ll[0] - l.ll[0]) * 110540, (ll[1] - l.ll[1]) * kx); }
+    drive.lastLL = { ll, t: pos.timestamp };
+  }
+  const tr = drive.track, lt = tr[tr.length - 1];
+  if ((c.accuracy == null || c.accuracy <= 30)) {
+    if (!lt) tr.push([+ll[0].toFixed(6), +ll[1].toFixed(6)]);
+    else { const d = mDist(ll, lt); if (d >= 4) { tr.push([+ll[0].toFixed(6), +ll[1].toFixed(6)]); drive.dist += d; } }
+  }
+  if (drive.v < 70) drive.maxV = Math.max(drive.maxV, drive.v);
+  if (drive.lastT && drive.v > 2) drive.movT += Math.min(5, (pos.timestamp - drive.lastT) / 1000);
+  drive.lastT = pos.timestamp;
+  $('rec').textContent = '● grabando';
+}
+function onFix(pos) {
+  if (!drive) return;
+  motion(pos);
+  if (drive.mode === 'follow') return followFix();
+  const P = A.T.proj(drive.pos[0], drive.pos[1]), loc = locate(A, P.x, P.y, drive.s);
+  drive.off = loc.d > 50;
+  if (!drive.off) {
+    const first = drive.s == null; drive.s = loc.s;
+    if (first) notes.forEach(n => { if (n.s0 < drive.s - 10) drive.called.add(n.key); });
+  }
+  tick();
+}
+
+// ---------- Sigue la carretera ----------
+let G = null, gCenters = [], gLoading = false, gFail = 0, zonesLoaded = false, zoneBoxes = [];
+async function loadZonesIntoGraph(lat, lon) {
+  if (zonesLoaded) return; zonesLoaded = true;
+  const zs = await idb.all('zones');
+  if (!G) G = makeGraph(lat, lon);
+  zs.forEach(z => { addOsm(G, z.data); zoneBoxes.push(z.bbox); });
+}
+const inZone = (lat, lon) => zoneBoxes.some(b => lat > b[0] + 0.01 && lat < b[2] - 0.01 && lon > b[1] + 0.013 && lon < b[3] - 0.013);
+async function ensureData(lat, lon) {
+  if (!G) G = makeGraph(lat, lon);
+  await loadZonesIntoGraph(lat, lon);
+  const P = G.f(lat, lon);
+  if (inZone(lat, lon) || gLoading || Date.now() - gFail < 20000 || gCenters.some(c => Math.hypot(c.x - P.x, c.y - P.y) < 1300)) return;
+  gLoading = true;
+  try {
+    addOsm(G, await overpass('[out:json][timeout:25];way(around:2500,' + lat.toFixed(5) + ',' + lon.toFixed(5) + ')' + HW + ';(._;>;);out body;'));
+    gCenters.push(P);
+  } catch (e) { gFail = Date.now(); }
+  gLoading = false;
+  if (drive && drive.mode === 'follow' && !A && drive.pos) followFix();
+}
+function followFix() {
+  const [lat, lon] = drive.pos;
+  ensureData(lat, lon);
+  if (!G || !G.nodes.size) { drive.note = gFail ? 'Sin datos de carreteras (sin cobertura y sin zona descargada)' : 'Cargando carreteras…'; return render(); }
+  if (drive.head == null) { drive.note = 'Arranca para saber hacia dónde vas'; return render(); }
+  if (drive.note === 'Arranca para saber hacia dónde vas' || drive.note === 'Cargando carreteras…') drive.note = '';
+  if (A) {
+    const P = A.T.proj(lat, lon), loc = locate(A, P.x, P.y, drive.s);
+    drive.off = loc.d > 40; if (!drive.off) drive.s = loc.s;
+    drive.offCount = drive.off ? (drive.offCount || 0) + 1 : 0;
+  }
+  if (!A || drive.offCount >= 2 || (A.len - drive.s < 1200 && Date.now() - (drive.built || 0) > 5000)) rebuild(lat, lon);
+  tick();
+}
+function rebuild(lat, lon) {
+  drive.built = Date.now();
+  const sn = snap(G, G.f(lat, lon), drive.head);
+  if (!sn) { A = null; coords = null; notes = []; routeLayer.clearLayers(); drive.s = null; drive.note = 'No encuentro la carretera'; return; }
+  const W = walk(G, sn, 3000);
+  if (W.coords.length < 2) return;
+  coords = W.coords; A = analyze(coords, cfg.scale); ex = { rbs: W.rbs };
+  notes = buildNotes(A, ex, edits);
+  drive.s = 0; drive.off = false; drive.offCount = 0; drive.ended = true; drive.note = '';
+  drive.road = sn.w.ref || sn.w.name || '';
+  drive.called = new Set();
+  notes.forEach(n => { if (n.s0 < 10 || drive.hist.some(h => mDist(h, n.ll) < 30)) drive.called.add(n.key); });
+  drawRoute(false); loadCrests(A);
+}
+
+// Canta las notas cuando toca
+function leadFor(n) {
+  const k = n.kind === 'corner' ? 1 + (6 - (n.hair || n.sq ? 1 : n.g)) * 0.08 : n.kind === 'rb' || n.kind === 'turn' ? 1.2 : 1;
+  return Math.max(60, Math.min(350, drive.v * cfg.lead * k + 30));
+}
+function tick() {
+  if (!drive) return;
+  if (!A) return render();
+  const s = drive.s;
+  if (s != null && !drive.off) {
+    const maxLead = Math.max(60, Math.min(350, drive.v * cfg.lead * 1.45 + 30));
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i];
+      if (drive.called.has(n.key)) continue;
+      if (n.s1 < s) { drive.called.add(n.key); continue; }
+      if (n.s0 - s > maxLead) break;
+      if (n.s0 - s > leadFor(n)) continue;
+      let txt = '', j = i;
+      for (;;) {
+        const m = notes[j];
+        drive.called.add(m.key); txt += label(m, opt()); drive.count++;
+        drive.hist.push(m.ll); if (drive.hist.length > 80) drive.hist.shift();
+        const w = distWord(m.gap), nx = notes[j + 1];
+        if (w === 'y' && nx && !drive.called.has(nx.key)) { txt += ' y '; j++; continue; }
+        if (w && w !== 'y') txt += ', ' + w;
+        break;
+      }
+      speak(txt);
+    }
+    if (!drive.ended && s > A.len - 30) { drive.ended = true; speak('Final de la ruta', true); if (drive.mode === 'sim') setTimeout(stop, 2500); }
+  }
+  render();
+}
+function render() {
+  const s = drive.s, has = A && s != null;
+  const up = has ? notes.filter(n => n.s1 > s).slice(0, 3) : [];
+  [0, 1, 2].forEach(k => {
+    const el = $('n' + k), n = up[k];
+    if (!n) { el.className = 'n e' + k; el.innerHTML = k === 0 ? '<span class="d">' + (has ? 'sin notas a la vista' : 'esperando posición') + '</span><span class="t">—</span>' : ''; return; }
+    const sn = shortNote(n, opt()), gw = k ? distWord(up[k - 1].gap) : '';
+    const dist = k === 0 ? (n.s0 <= s ? 'ahora' : 'en ' + Math.round((n.s0 - s) / 10) * 10 + ' m') : (gw === 'y' ? 'y' : 'a ' + gw + ' m');
+    el.className = 'n e' + k + ' ' + kindClass(n);
+    el.innerHTML = '<span class="d">' + dist + '</span><span class="ar">' + sn.ar + '</span><span class="t">' + sn.core + '</span><span class="m">' + sn.mods + '</span>';
+  });
+  $('spd').textContent = Math.round(drive.v * 3.6) + ' km/h';
+  let p;
+  if (drive.note) p = drive.note;
+  else if (drive.off) p = 'Fuera de ruta';
+  else if (!has) p = 'Esperando GPS…';
+  else if (drive.mode === 'follow') p = 'Siguiendo ' + (drive.road || 'la carretera');
+  else p = (s / 1000).toFixed(2) + ' / ' + (A.len / 1000).toFixed(1) + ' km';
+  $('prog').textContent = p;
+  if (drive.pos) {
+    if (!meMarker) meMarker = L.marker(drive.pos, { icon: L.divIcon({ className: 'me', iconSize: [18, 18] }) }).addTo(map);
+    else meMarker.setLatLng(drive.pos);
+    map.setView(drive.pos, 16, { animate: false });
+  }
+}
+async function stop() {
+  if (!drive) return;
+  const d = drive;
+  if (d.timer) clearInterval(d.timer);
+  stopWatch(); drive = null; shutUp();
+  if (wl) { wl.release().catch(() => {}); wl = null; }
+  if (meMarker) { map.removeLayer(meMarker); meMarker = null; }
+  $('rec').textContent = '';
+  document.body.classList.remove('driving');
+  if (d.mode === 'follow') { if (d.planned) { wps = d.planned.wps || []; drawWps(); setRoute(d.planned.coords, d.planned.legs); } else resetRoute(); }
+  setTimeout(() => { map.invalidateSize(); if (coords) map.fitBounds(L.polyline(coords).getBounds(), { padding: [30, 30] }); }, 60);
+  // Resumen y grabación
+  const mins = (Date.now() - d.t0) / 60000, km = d.dist / 1000, avg = d.movT > 0 ? d.dist / d.movT * 3.6 : 0;
+  let msg = '';
+  if (d.mode !== 'sim' && d.track.length > 20) {
+    const name = new Date(d.t0).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + (d.road ? ' · ' + d.road : '') + ' · ' + km.toFixed(1) + ' km';
+    try { await idb.put('recs', { id: d.t0, name, pts: d.track }); msg = 'Trayecto grabado como «' + name + '». Revísalo en Ajustes → Trayectos grabados.'; fillRecs(); }
+    catch (e) { msg = 'No se pudo guardar la grabación.'; }
+  } else if (d.mode !== 'sim') msg = 'Trayecto demasiado corto para grabarlo.';
+  const box = [['Distancia', km.toFixed(1) + ' km'], ['Tiempo', Math.floor(mins) + ' min'], ['Media en marcha', Math.round(avg) + ' km/h'], ['Máxima', Math.round(d.maxV * 3.6) + ' km/h'], ['Notas cantadas', d.count]];
+  $('sumS').innerHTML = box.map(b => '<div><b>' + b[1] + '</b><span>' + b[0] + '</span></div>').join('');
+  $('sumP').textContent = msg;
+  if (km > 0.05 || d.count) $('sum').hidden = false;
+}
+$('sumX').onclick = () => { $('sum').hidden = true; };
+$('go').onclick = () => start('gps');
+$('sim').onclick = () => start('sim');
+$('follow').onclick = () => start('follow');
+$('stop').onclick = stop;
+
+// ---------- App instalable ----------
+if (!NATIVE && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+let installEv = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('inst').hidden = false; });
+$('inst').onclick = async () => { if (!installEv) return; installEv.prompt(); try { await installEv.userChoice; } catch (e) {} installEv = null; $('inst').hidden = true; };
+window.addEventListener('appinstalled', () => { $('inst').hidden = true; });
+if (!NATIVE && !window.isSecureContext) st('Aviso: abierta como archivo, el GPS no funcionará. Ábrela desde su dirección https o instala el APK.');
+}
+</script>
+</body>
+</html>
